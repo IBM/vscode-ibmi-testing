@@ -125,13 +125,24 @@ export class IBMiTestManager {
         if (workspaceFolders && workspaceFolders.length > 0) {
             for (const workspaceFolder of workspaceFolders) {
                 const libraryList = await ibmi!.getLibraryList(connection, workspaceFolder);
-                libraries.push(libraryList.currentLibrary, ...libraryList.libraryList);
+
+                if (libraryList.currentLibrary) {
+                    libraries.push(libraryList.currentLibrary);
+                }
+
+                libraries.push(...libraryList.libraryList);
             }
             libraries = Array.from(new Set(libraries));
         } else {
             const libraryList = await ibmi!.getLibraryList(connection);
-            libraries = Array.from(new Set([libraryList.currentLibrary, ...libraryList.libraryList]));
+
+            if (libraryList.currentLibrary) {
+                libraries.push(libraryList.currentLibrary);
+            }
+
+            libraries.push(...libraryList.libraryList);
         }
+        libraries = Array.from(new Set(libraries));
         const testSourceFiles = Configuration.getOrFallback<string[]>(Section.testSourceFiles)
             .map(file => connection.upperCaseName(file));
         const testSuffixes = ApiUtils.getTestSuffixes({ rpg: true, cobol: true });
