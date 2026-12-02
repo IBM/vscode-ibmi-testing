@@ -417,7 +417,7 @@ export class RPGUnit implements IBMiComponent {
         // Deleting temporary file in the IFS
         try {
             await testOutputLogger.log(LogLevel.Info, `Deleting temporary file in the IFS: ${remotePath}`);
-            await connection.runCommand({ command: `rm -rf ${remotePath}` });
+            await connection.sendCommand({ command: `rm -rf ${remotePath}` });
         } catch (error: any) {
             await testOutputLogger.appendWithNotification(LogLevel.Error, `Failed to delete ${remotePath}`, error);
         }
@@ -491,7 +491,7 @@ export class RPGUnit implements IBMiComponent {
         const status = state?.status;
 
         // RPGUnit is installed
-        if (status === 'Installed') {
+        if (status === 'Installed' || status === 'UpdateAvailable') {
             return { status: true };
         }
 
