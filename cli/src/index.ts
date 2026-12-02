@@ -1,7 +1,7 @@
 import IBMi from "vscode-ibmi/src/api/IBMi";
 import { Runner, TestCallbacks } from "../../api/runner";
 import { ConnectionData } from "vscode-ibmi/src/api/types";
-import { ILELibrarySettings } from "vscode-ibmi/src/api/CompileTools";
+import { ILELibrarySettings } from "vscode-ibmi/src/api/types";
 import { DeploymentStatus, Env, RUCALLTST, BasicUri, TestRequest, MergedCoverageData, CCLVL, AssertionResult } from "../../api/types";
 import { TestLogger } from "../../api/testLogger";
 import { SummaryLogger } from "./loggers/summaryLogger";
