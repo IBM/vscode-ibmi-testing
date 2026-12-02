@@ -7,7 +7,7 @@ import { CodeCovInfo } from "./info";
 export class CodeCov implements IBMiComponent {
     getIdentification(): ComponentIdentification {
         return {
-            name: CodeCovInfo.COMMAND,
+            name: CodeCovInfo.COMMAND_NAME,
             version: CodeCovInfo.MINIMUM_VERSION
         } as any;
     }
@@ -15,10 +15,10 @@ export class CodeCov implements IBMiComponent {
     async getRemoteState(connection: IBMi, installDirectory: string): Promise<SecureComponentState> {
         const content = connection.getContent();
 
-        const command = CodeCovInfo.COMMAND;
+        const command = CodeCovInfo.COMMAND_NAME;
         try {
             // Check if CODECOV command exists
-            const library = CodeCovInfo.LIBRARY;
+            const library = CodeCovInfo.LIBRARY_NAME;
             const commandExists = await content.checkObject({ library: library, name: command, type: '*CMD' });
             if (commandExists) {
                 return { status: `Installed` };

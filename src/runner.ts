@@ -533,7 +533,7 @@ export class IBMiTestRunner {
             const connection = ibmi!.getConnection()!;
 
             const productLibrary = connection.upperCaseName(Configuration.getOrFallback<string>(Section.productLibrary));
-            const qdevtoolsLibrary = CodeCovInfo.LIBRARY;
+            const qdevtoolsLibrary = CodeCovInfo.LIBRARY_NAME;
 
             const testBucketsMissingProductLibrary = [];
             const testBucketsMissingQDevToolsLibrary = [];

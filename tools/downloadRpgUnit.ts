@@ -29,8 +29,29 @@ async function work() {
   }
 
   try {
+    const githubToken = process.env.GITHUB_TOKEN;
+    const octokit = new Octokit({
+      auth: githubToken,
+      log: {
+        debug: () => { },
+        info: () => { },
+        warn: () => { },
+        error: () => { }
+      }
+    });
+
+    // Check GitHub API rate limits
+    try {
+      const result = await octokit.rest.rateLimit.get();
+      console.log(`GitHub API rate limits:`);
+      console.log(`  • Limit: ${result.data.resources.core.limit}`);
+      console.log(`  • Used: ${result.data.resources.core.used}`);
+      console.log(`  • Remaining: ${result.data.resources.core.remaining}`);
+    } catch (error) {
+      console.log(`Not authenticated or invalid GitHub token`);
+    }
+
     // Fetch the release from GitHub and download the save file asset
-    const octokit = new Octokit();
     const result = await octokit.request(`GET /repos/{owner}/{repo}/releases/tags/${RPGUnitInfo.SERVER_VERSION_TAG}`, {
       owner: RPGUnitInfo.OWNER,
       repo: RPGUnitInfo.REPO,

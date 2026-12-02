@@ -196,6 +196,7 @@ export class RPGUnit implements IBMiComponent {
 
         let localAssetPath: string;
         let saveFileName: string;
+        let versionToInstall: string;
 
         const isGitHubRelease = selectedSource !== bundledQuickPickItem;
         if (!isGitHubRelease) {
