@@ -265,7 +265,7 @@
   },
   "devDependencies": {
     "vscode-rpgle": "github:halcyon-tech/vscode-rpgle",
-    "@halcyontech/vscode-ibmi-types": "^3.0.16",
+    "@halcyontech/vscode-ibmi-types": "^3.0.18",
     "@octokit/rest": "22.0.1",
     "@types/node": "22.x",
     "@types/tmp": "^0.2.6",
