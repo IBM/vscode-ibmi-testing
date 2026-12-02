@@ -196,7 +196,6 @@ export class RPGUnit implements IBMiComponent {
 
         let localAssetPath: string;
         let saveFileName: string;
-        let versionToInstall: string;
 
         const isGitHubRelease = selectedSource !== bundledQuickPickItem;
         if (!isGitHubRelease) {
@@ -247,7 +246,7 @@ export class RPGUnit implements IBMiComponent {
                 {
                     modal: true,
                     detail: [
-                        `The following steps will be performed to install ${RPGUnitInfo.FRAMEWORK_NAME} v${releaseVersion} from GitHub:`,
+                        `IBM i Testing v${extensionVersion} is compatible with ${RPGUnitInfo.FRAMEWORK_NAME} ≥ v${RPGUnitInfo.MINIMUM_VERSION}. The following steps will be performed to install ${RPGUnitInfo.FRAMEWORK_NAME} v${releaseVersion} from GitHub:`,
                         ``,
                         `  1. Download the save file (${releaseAsset.name}) from the GitHub release.`,
                         `  2. Delete the existing product library ${productLibrary}.LIB (if present).`,
