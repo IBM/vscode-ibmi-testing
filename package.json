@@ -264,6 +264,7 @@
     "tmp": "^0.2.5"
   },
   "devDependencies": {
+    "@ibm/ibmi-testing-api": "file:./api",
     "vscode-rpgle": "github:halcyon-tech/vscode-rpgle",
     "@halcyontech/vscode-ibmi-types": "^3.0.18",
     "@octokit/rest": "22.0.1",

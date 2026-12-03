@@ -27,7 +27,8 @@ const extensionConfig = {
   },
   resolve: {
     // support reading TypeScript and JavaScript files, 📖 -> https://github.com/TypeStrong/ts-loader
-    extensions: ['.ts', '.js']
+    extensions: ['.ts', '.js'],
+    symlinks: false
   },
   module: {
     rules: [
@@ -36,7 +37,7 @@ const extensionConfig = {
   },
   devtool: 'nosources-source-map',
   plugins: [
-    new webpack.IgnorePlugin({ resourceRegExp: /(cpu-features|sshcrypto\.node)/u }),
+    new webpack.IgnorePlugin({ resourceRegExp: /(cpu-features|sshcrypto\.node|@aws-sdk\/client-s3)/u }),
     new ForkTsCheckerWebpackPlugin({
       typescript: {
         diagnosticOptions: {

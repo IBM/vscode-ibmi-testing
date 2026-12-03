@@ -1,5 +1,5 @@
 import { LogOutputChannel, window } from "vscode";
-import { Logger, LogLevel, LogStorage } from "../../api/types";
+import { Logger, LogLevel, LogStorage } from "@ibm/ibmi-testing-api/types";
 
 export class TestOutputLogger implements Logger {
     private logOutputChannel: LogOutputChannel;

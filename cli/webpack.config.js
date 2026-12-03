@@ -4,11 +4,39 @@
 
 const path = require('path');
 const webpack = require(`webpack`);
+const fs = require(`fs`);
+const { SERVER_FILE_PREFIX, VERSION } = require(`@ibm/mapepire-js`);
 const CopyWebpackPlugin = require('copy-webpack-plugin');
 const ForkTsCheckerWebpackPlugin = require('fork-ts-checker-webpack-plugin');
 
 //@ts-check
 /** @typedef {import('webpack').Configuration} WebpackConfig **/
+
+/// ====================
+// Move required binaries to dist folder
+/// ====================
+
+const dist = path.resolve(__dirname, `dist`);
+
+fs.rmSync(dist, { recursive: true, force: true });
+fs.mkdirSync(dist, { recursive: true });
+const files = [
+  { name: `${SERVER_FILE_PREFIX}${VERSION}.jar`, relative: `node_modules/@ibm/mapepire-js/dist/${SERVER_FILE_PREFIX}${VERSION}.jar` }
+];
+
+for (const file of files) {
+  const src = path.resolve(__dirname, file.relative);
+  const dest = path.resolve(dist, file.name);
+
+  console.log(`Copying ${src} to ${dest}`);
+  if (fs.existsSync(src)) {
+    // Overwrites by default
+    fs.copyFileSync(src, dest);
+  }
+  else {
+    throw `File ${src} not found for copy!`
+  }
+}
 
 /// ====================
 // Webpack configuration
@@ -24,7 +52,8 @@ const extensionConfig = {
   context: path.join(__dirname),
   resolve: {
     // support reading TypeScript and JavaScript files, 📖 -> https://github.com/TypeStrong/ts-loader
-    extensions: ['.ts', '.js']
+    extensions: ['.ts', '.js'],
+    symlinks: false
   },
   module: {
     rules: [
@@ -43,16 +72,7 @@ const extensionConfig = {
   devtool: `source-map`,
   plugins: [
     new webpack.BannerPlugin({ banner: `#! /usr/bin/env node`, raw: true }),
-    new webpack.IgnorePlugin({ resourceRegExp: /(cpu-features|sshcrypto\.node)/u }),
-    new CopyWebpackPlugin({
-      patterns: [
-        {
-          context: path.resolve(__dirname, 'node_modules/vscode-ibmi/dist'),
-          from: 'mapepire-server-*.jar',
-          to: path.resolve(__dirname, 'dist/[name][ext]'),
-        },
-      ],
-    }),
+    new webpack.IgnorePlugin({ resourceRegExp: /(cpu-features|sshcrypto\.node|@aws-sdk\/client-s3)/u }),
     new ForkTsCheckerWebpackPlugin({
       typescript: {
         diagnosticOptions: {

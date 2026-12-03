@@ -49,6 +49,7 @@
   "devDependencies": {
     "@octokit/rest": "22.0.1",
     "@types/lodash": "^4.17.28",
+    "@types/node": "22.x",
     "@types/tmp": "^0.2.6",
     "@types/unzipper": "^0.10.11",
     "@types/xml2js": "^0.4.14",

@@ -1,5 +1,5 @@
 import { TestRun } from "vscode";
-import { Logger, LogLevel, LogStorage } from "../../api/types";
+import { Logger, LogLevel, LogStorage } from "@ibm/ibmi-testing-api/types";
 import c from "ansi-colors";
 
 export class TestResultLogger implements Logger {
