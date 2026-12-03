@@ -5,6 +5,10 @@ on:
 
   pull_request:
 
+permissions:
+  contents: read
+  packages: read
+
 jobs:
   api:
     name: Test API
@@ -70,6 +74,8 @@ jobs:
           npm install -g vsce
           cd cli
           npm install
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Update Version
         run: |

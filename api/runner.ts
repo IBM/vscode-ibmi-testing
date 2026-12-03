@@ -1,7 +1,7 @@
 
 import { MergedCoverageData, BasicUri, CODECOV, CommandOverrides, CompilationStatus, DeploymentStatus, Env, LogLevel, MappedCoverageData, RUCALLTST, RUCRTCBL, RUCRTRPG, TestBucket, TestCase, TestCaseResult, TestMetrics, TestRequest, TestSuite, WrapperCmd, TestOutcome, AssertionResult } from "./types";
 import { TestLogger } from "./testLogger";
-import { ILELibrarySettings } from "vscode-ibmi/src/api/CompileTools";
+import { ILELibrarySettings } from "vscode-ibmi/src/api/types";
 import IBMi from "vscode-ibmi/src/api/IBMi";
 import { ApiUtils } from "./apiUtils";
 import { IBMiTestStorage } from "./storage";
@@ -391,14 +391,28 @@ export class Runner {
         // Wrap all include directories in quotes
         compileParams.incDir = compileParams.incDir.map((dir) => `'${dir}'`);
 
+        // Wrap additional compiler and linker parameters in quotes
+        if (compileParams.cmpparm) {
+            compileParams.cmpparm = `'${compileParams.cmpparm}'`
+        }
+        if (compileParams.lnkparm) {
+            compileParams.lnkparm = `'${compileParams.lnkparm}'`
+        }
+
         // Flatten compile parameters and convert to strings
         const flattenedCompileParams = ApiUtils.flattenCommandParams(compileParams);
+        const incDirs = flattenedCompileParams.incDir;
+        delete flattenedCompileParams.incDir;
 
         // Build compile command
         const productLibrary = this.testCallbacks.getProductLibrary();
         const languageSpecificCommand = isRPGLE ? 'RUCRTRPG' : 'RUCRTCBL';
         const compileCommandName = proxyCmd || `${productLibrary}/${languageSpecificCommand}`;
         let compileCommand = content.toCl(compileCommandName, flattenedCompileParams as any);
+
+        if (incDirs) {
+            compileCommand += ` INCDIR(${incDirs})`;
+        }
 
         // Wrap compile command if a wrapper command is specified
         if (wrapperCmd && wrapperCmd.cmd) {
@@ -452,7 +466,7 @@ export class Runner {
         let testBucketPath: string;
         let testSuitePath: string;
 
-        let tstPgm: { name: string, library: string };
+        let tstPgm: { name: string, library?: string };
         let replacementVariables: { [key: string]: string | undefined } = {};
 
         if (testSuite.uri.scheme === 'file') {
@@ -503,7 +517,7 @@ export class Runner {
             return;
         }
 
-        const qualifiedTstPgm = this.connection.upperCaseName(`${tstPgm.library}/${tstPgm.name}`);
+        const qualifiedTstPgm = this.connection.upperCaseName(tstPgm.library ? `${tstPgm.library}/${tstPgm.name}` : tstPgm.name);
 
         const testCases: (TestCase | undefined)[] = [];
         if (testSuite.isEntireSuite) {
@@ -654,7 +668,7 @@ export class Runner {
             } else {
                 await this.testLogger.testOutputLogger.log(LogLevel.Warning, `${testSuite.name} execution output:\nNone`);
             }
-            
+
             if (hasStdErr) {
                 await this.testLogger.testOutputLogger.log(LogLevel.Error, `${testSuite.name} execution error(s):\n${testResult.stderr}`);
 

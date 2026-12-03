@@ -165,7 +165,6 @@ export namespace ApiUtils {
         const statement =
             `WITH MEMBERS AS (
                         SELECT RTRIM(CAST(a.SYSTEM_TABLE_SCHEMA AS CHAR(10))) AS LIBRARY,
-                            a.IASP_NUMBER AS ASP,
                             RTRIM(CAST(a.SYSTEM_TABLE_NAME AS CHAR(10))) AS SOURCE_FILE,
                             RTRIM(CAST(b.SYSTEM_TABLE_MEMBER AS CHAR(10))) AS NAME,
                             COALESCE(RTRIM(CAST(b.SOURCE_TYPE AS VARCHAR(10))), '') AS TYPE
@@ -182,13 +181,13 @@ export namespace ApiUtils {
 
         const results = await connection.runSQL(statement);
         if (results.length) {
-            return results.map(result => ({
-                asp: connection.getIAspName(Number(result.ASP)),
+            return Promise.all(results.map(async result => ({
+                asp: await connection.getLibraryIAsp(String(result.LIBRARY)),
                 library: connection.sysNameInLocal(String(result.LIBRARY)),
                 file: connection.sysNameInLocal(String(result.SOURCE_FILE)),
                 name: connection.sysNameInLocal(String(result.NAME)),
                 extension: connection.sysNameInLocal(String(result.TYPE)),
-            } as IBMiMember));
+            } as IBMiMember)));
         } else {
             return [];
         }

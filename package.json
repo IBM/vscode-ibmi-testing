@@ -9,7 +9,7 @@
   },
   "publisher": "IBM",
   "license": "Apache-2.0",
-  "version": "1.3.4",
+  "version": "1.4.2",
   "repository": {
     "type": "git",
     "url": "https://github.com/IBM/vscode-ibmi-testing"
@@ -46,7 +46,7 @@
           "testing.json",
           "TESTING.JSON"
         ],
-        "url": "./schemas/testing.json"
+        "url": "./api/schemas/testing.json"
       }
     ],
     "configuration": [
@@ -264,8 +264,9 @@
     "tmp": "^0.2.5"
   },
   "devDependencies": {
+    "@ibm/ibmi-testing-api": "file:./api",
     "vscode-rpgle": "github:halcyon-tech/vscode-rpgle",
-    "@halcyontech/vscode-ibmi-types": "^3.0.7",
+    "@halcyontech/vscode-ibmi-types": "^3.0.18",
     "@octokit/rest": "22.0.1",
     "@types/node": "22.x",
     "@types/tmp": "^0.2.6",

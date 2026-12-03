@@ -67,6 +67,7 @@ export interface TestCaseResult {
     name: string,
     outcome: TestOutcome,
     time: number,
+    timeUnit: TimeUnit,
     assertions: number,
     results?: AssertionResult[]
 }
@@ -112,6 +113,8 @@ export type TestOutcome = 'success' | 'failure' | 'error';
 export type DeploymentStatus = 'success' | 'errored' | 'skipped' | 'cancelled';
 
 export type CompilationStatus = 'success' | 'errored' | 'skipped' | 'cancelled';
+
+export type TimeUnit = 'ms' | 's';
 
 export interface TestStorage {
     RPGUNIT: string,
@@ -182,6 +185,8 @@ export interface RUCRTRPG {
     rpgPpOpt?: string,
     pOption?: string[],
     compileOpt?: string,
+    cmpparm?: string,
+    lnkparm?: string,
     tgtRls?: string
     incDir?: string[],
     tgtCcsid?: string | number
@@ -205,6 +210,8 @@ export interface RUCRTCBL {
     module?: string[],
     pOption?: string[],
     compileOpt?: string,
+    cmpparm?: string,
+    lnkparm?: string,
     tgtRls?: string
     incDir?: string[],
     tgtCcsid?: number

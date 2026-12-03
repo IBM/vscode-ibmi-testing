@@ -8,7 +8,7 @@
   },
   "publisher": "IBM",
   "license": "Apache-2.0",
-  "version": "1.3.4",
+  "version": "1.4.2",
   "repository": {
     "type": "git",
     "url": "https://github.com/IBM/vscode-ibmi-testing"
@@ -41,21 +41,23 @@
   },
   "dependencies": {
     "ansi-colors": "^4.1.3",
-    "commander": "^14.0.3",
-    "inquirer": "^13.4.3",
-    "node-ssh": "^13.2.1",
-    "ora": "^9.4.0"
+    "commander": "^15.1.0",
+    "inquirer": "^14.3.1",
+    "node-ssh": "^14.0.0",
+    "ora": "^10.0.0"
   },
   "devDependencies": {
+    "@ibm/ibmi-testing-api": "file:../api",
     "vscode-ibmi": "github:halcyon-tech/vscode-ibmi",
     "vscode-rpgle": "github:halcyon-tech/vscode-rpgle",
     "@octokit/rest": "22.0.1",
-    "@types/ssh2": "^1.15.5",
+    "@types/node": "22.x",
+    "@types/ssh2": "^1.15.6",
     "copy-webpack-plugin": "^14.0.0",
-    "fork-ts-checker-webpack-plugin": "^9.1.0",
-    "ts-loader": "^9.5.7",
-    "typescript": "^5.8.2",
-    "webpack": "^5.106.2",
-    "webpack-cli": "^7.0.2"
+    "fork-ts-checker-webpack-plugin": "^9.2.3",
+    "ts-loader": "^9.6.2",
+    "typescript": "^6.0.3",
+    "webpack": "^5.111.1",
+		"webpack-cli": "^7.2.3"
   }
 }

@@ -46,7 +46,7 @@ export async function newConnection(reloadSettings?: boolean) {
   }
 
   // Setup components
-  const mapepireDistDir = path.join(__dirname, `..`, `..`, `node_modules`, `vscode-ibmi`, `dist`);
+  const mapepireDistDir = path.join(__dirname, `..`, `..`, `node_modules`, `@ibm`, `mapepire-js`, `dist`);
   const mapepireJarFileName = readdirSync(mapepireDistDir).find(file => /^mapepire-server-.+\.jar$/.test(file));
   if (!mapepireJarFileName) {
     throw new Error(`Failed to locate Mapepire Server JAR file in ${mapepireDistDir}`);
