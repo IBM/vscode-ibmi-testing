@@ -1,9 +1,9 @@
 import IBMi from "vscode-ibmi/src/api/IBMi";
-import { Runner, TestCallbacks } from "../../api/runner";
+import { Runner, TestCallbacks } from "@ibm/ibmi-testing-api/runner";
 import { ConnectionData } from "vscode-ibmi/src/api/types";
-import { ILELibrarySettings } from "vscode-ibmi/src/api/CompileTools";
-import { DeploymentStatus, Env, RUCALLTST, BasicUri, TestRequest, MergedCoverageData, CCLVL, AssertionResult } from "../../api/types";
-import { TestLogger } from "../../api/testLogger";
+import { ILELibrarySettings } from "vscode-ibmi/src/api/types";
+import { DeploymentStatus, Env, RUCALLTST, BasicUri, TestRequest, MergedCoverageData, CCLVL, AssertionResult } from "@ibm/ibmi-testing-api/types";
+import { TestLogger } from "@ibm/ibmi-testing-api/testLogger";
 import { SummaryLogger } from "./loggers/summaryLogger";
 import { TestOutputLogger } from "./loggers/testOutputLogger";
 import { TestResultLogger } from "./loggers/testResultLogger";
@@ -14,7 +14,7 @@ import { extensionComponentRegistry } from "vscode-ibmi/src/api/components/manag
 import { Mapepire } from "vscode-ibmi/src/api/components/mapepire";
 import { BaseStorage } from "vscode-ibmi/src/api/configuration/storage/BaseStorage";
 import { LocalSSH } from "./localSsh";
-import { ApiUtils } from "../../api/apiUtils";
+import { ApiUtils } from "@ibm/ibmi-testing-api/apiUtils";
 import { Option, program } from "commander";
 import c from "ansi-colors";
 import ora from "ora";

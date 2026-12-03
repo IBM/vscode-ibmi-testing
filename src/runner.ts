@@ -4,16 +4,18 @@ import { getDeployTools, getInstance } from "./extensions/ibmi";
 import { Configuration, LibraryListValidation, Section } from "./configuration";
 import { IBMiFileCoverage } from "./fileCoverage";
 import { RPGUnit } from "./components/rpgUnit/rpgUnit";
-import { Runner, TestCallbacks } from "../api/runner";
-import { MergedCoverageData, BasicUri, ConfigHandler, DeploymentStatus, Env, LogLevel, RUCALLTST, TestBucket, TestRequest, CCLVL, CompileMode, AssertionResult } from "../api/types";
-import { TestLogger } from "../api/testLogger";
+import { RPGUnitInfo } from "./components/rpgUnit/info";
+import { CodeCovInfo } from "./components/codeCov/info";
+import { Runner, TestCallbacks } from "@ibm/ibmi-testing-api/runner";
+import { MergedCoverageData, BasicUri, ConfigHandler, DeploymentStatus, Env, LogLevel, RUCALLTST, TestBucket, TestRequest, CCLVL, CompileMode, AssertionResult } from "@ibm/ibmi-testing-api/types";
+import { TestLogger } from "@ibm/ibmi-testing-api/testLogger";
 import { TestResultLogger } from "./loggers/testResultLogger";
-import { ILELibrarySettings } from "@halcyontech/vscode-ibmi-types/api/CompileTools";
+import { ILELibrarySettings } from "@halcyontech/vscode-ibmi-types/typings";
 import { testOutputLogger } from "./extension";
 import { TestCaseData, TestFileData } from "./testData";
-import { ApiUtils } from "../api/apiUtils";
+import { ApiUtils } from "@ibm/ibmi-testing-api/apiUtils";
 import * as path from "path";
-import { IfsConfigHandler, LocalConfigHandler, QsysConfigHandler } from "../api/config";
+import { IfsConfigHandler, LocalConfigHandler, QsysConfigHandler } from "@ibm/ibmi-testing-api/config";
 import Parser from "vscode-rpgle/language/ile/parser";
 import { TestRunResult } from "./types";
 
@@ -227,7 +229,7 @@ export class IBMiTestRunner {
         // Check for cancellation request before checking if RPGUnit is installed
         if (this.token?.isCancellationRequested) {
             testRun.end();
-            throw new Error(`Test run was cancelled before RPGUnit installation check.`);
+            throw new Error(`Test run was cancelled before ${RPGUnitInfo.FRAMEWORK_NAME} installation check.`);
         }
 
         // Check if RPGUnit is installed
@@ -237,7 +239,7 @@ export class IBMiTestRunner {
                 // End test run
                 await testLogger.logComponentError(installation.error);
                 testRun.end();
-                throw new Error(`RPGUnit is not installed. Error: ${installation.error}`);
+                throw new Error(`${RPGUnitInfo.FRAMEWORK_NAME} is not installed. Error: ${installation.error}`);
             }
         }
 
@@ -247,7 +249,7 @@ export class IBMiTestRunner {
             if (approval.error) {
                 await testLogger.logComponentError(approval.error);
                 testRun.end();
-                throw new Error(`RPGUnit library not approved to be used. Error: ${approval.error}`);
+                throw new Error(`${RPGUnitInfo.FRAMEWORK_NAME} library not approved to be used. Error: ${approval.error}`);
             }
         }
 
@@ -531,7 +533,7 @@ export class IBMiTestRunner {
             const connection = ibmi!.getConnection()!;
 
             const productLibrary = connection.upperCaseName(Configuration.getOrFallback<string>(Section.productLibrary));
-            const qdevtoolsLibrary = 'QDEVTOOLS';
+            const qdevtoolsLibrary = CodeCovInfo.LIBRARY_NAME;
 
             const testBucketsMissingProductLibrary = [];
             const testBucketsMissingQDevToolsLibrary = [];

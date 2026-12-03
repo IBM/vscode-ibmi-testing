@@ -3,11 +3,11 @@ import * as path from "path";
 import { IBMiTestRunner } from "./runner";
 import { IBMiFileCoverage } from "./fileCoverage";
 import { getInstance } from "./extensions/ibmi";
-import { ApiUtils } from "../api/apiUtils";
+import { ApiUtils } from "@ibm/ibmi-testing-api/apiUtils";
 import { Configuration, Section } from "./configuration";
 import { testOutputLogger } from "./extension";
 import { TestData, TestFileData } from "./testData";
-import { CompileMode } from "../api/types";
+import { CompileMode } from "@ibm/ibmi-testing-api/types";
 import { TestRunResult } from "./types";
 
 export class IBMiTestManager {
@@ -125,13 +125,24 @@ export class IBMiTestManager {
         if (workspaceFolders && workspaceFolders.length > 0) {
             for (const workspaceFolder of workspaceFolders) {
                 const libraryList = await ibmi!.getLibraryList(connection, workspaceFolder);
-                libraries.push(libraryList.currentLibrary, ...libraryList.libraryList);
+
+                if (libraryList.currentLibrary) {
+                    libraries.push(libraryList.currentLibrary);
+                }
+
+                libraries.push(...libraryList.libraryList);
             }
             libraries = Array.from(new Set(libraries));
         } else {
             const libraryList = await ibmi!.getLibraryList(connection);
-            libraries = Array.from(new Set([libraryList.currentLibrary, ...libraryList.libraryList]));
+
+            if (libraryList.currentLibrary) {
+                libraries.push(libraryList.currentLibrary);
+            }
+
+            libraries.push(...libraryList.libraryList);
         }
+        libraries = Array.from(new Set(libraries));
         const testSourceFiles = Configuration.getOrFallback<string[]>(Section.testSourceFiles)
             .map(file => connection.upperCaseName(file));
         const testSuffixes = ApiUtils.getTestSuffixes({ rpg: true, cobol: true });

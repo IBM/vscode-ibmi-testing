@@ -1,4 +1,4 @@
-import { MergedCoverageData, TestMetrics } from "../../../api/types";
+import { MergedCoverageData, TestMetrics } from "@ibm/ibmi-testing-api/types";
 import * as fs from "fs";
 import * as path from "path";
 import { GREEN_THRESHOLD, YELLOW_THRESHOLD } from "..";

@@ -1,9 +1,9 @@
 import IBMi from "vscode-ibmi/src/api/IBMi";
-import { ApiUtils } from "../../api/apiUtils";
-import { CCLVL, LogLevel, TestBucket } from "../../api/types";
+import { ApiUtils } from "@ibm/ibmi-testing-api/apiUtils";
+import { CCLVL, LogLevel, TestBucket } from "@ibm/ibmi-testing-api/types";
 import { TestOutputLogger } from "./loggers/testOutputLogger";
 import Parser from "vscode-rpgle/language/ile/parser";
-import { IfsConfigHandler, LocalConfigHandler, QsysConfigHandler } from "../../api/config";
+import { IfsConfigHandler, LocalConfigHandler, QsysConfigHandler } from "@ibm/ibmi-testing-api/config";
 import { IFSFile } from "vscode-ibmi/src/api/types";
 import * as fs from 'fs';
 import * as path from 'path';

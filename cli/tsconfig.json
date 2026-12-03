@@ -9,7 +9,9 @@
 		"sourceMap": true,
 		"skipLibCheck": true,
 		"outDir": "./dist",
+		"rootDir": ".",
 		"esModuleInterop": true,
+		"preserveSymlinks": true,
 		"strict": true,
 		"declaration": false
 	},
