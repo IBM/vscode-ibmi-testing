@@ -4,6 +4,7 @@
 # https://docs.github.com/code-security/dependabot/dependabot-version-updates/configuration-options-for-the-dependabot.yml-file
 
 version: 2
+
 updates:
   - package-ecosystem: "npm"
     directories:
@@ -12,8 +13,23 @@ updates:
       - "/cli"
     schedule:
       interval: "weekly"
+    groups:
+      npm-production:
+        dependency-type: "production"
+        patterns:
+          - "*"
+        group-by: "dependency-name"
+      npm-development:
+        dependency-type: "development"
+        patterns:
+          - "*"
+        group-by: "dependency-name"
 
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
       interval: "weekly"
+    groups:
+      github-actions:
+        patterns:
+          - "*"
