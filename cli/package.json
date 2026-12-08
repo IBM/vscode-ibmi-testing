@@ -51,7 +51,7 @@
     "vscode-ibmi": "github:halcyon-tech/vscode-ibmi",
     "vscode-rpgle": "github:halcyon-tech/vscode-rpgle",
     "@octokit/rest": "22.0.1",
-    "@types/node": "22.x",
+    "@types/node": "26.x",
     "@types/ssh2": "^1.15.6",
     "copy-webpack-plugin": "^14.0.0",
     "fork-ts-checker-webpack-plugin": "^9.2.3",

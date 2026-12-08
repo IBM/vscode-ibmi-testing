@@ -268,7 +268,7 @@
     "vscode-rpgle": "github:halcyon-tech/vscode-rpgle",
     "@halcyontech/vscode-ibmi-types": "^3.0.18",
     "@octokit/rest": "22.0.1",
-    "@types/node": "22.x",
+    "@types/node": "26.x",
     "@types/tmp": "^0.2.6",
     "@types/vscode": "^1.96.0",
     "@typescript-eslint/eslint-plugin": "^8.59.3",
