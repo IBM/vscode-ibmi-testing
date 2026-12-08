@@ -271,7 +271,7 @@
     "@types/node": "22.x",
     "@types/tmp": "^0.2.6",
     "@types/vscode": "^1.96.0",
-    "@typescript-eslint/eslint-plugin": "^8.59.3",
+    "@typescript-eslint/eslint-plugin": "^8.74.0",
     "@typescript-eslint/parser": "^8.59.3",
     "eslint": "^10.4.0",
     "fork-ts-checker-webpack-plugin": "^9.1.0",
