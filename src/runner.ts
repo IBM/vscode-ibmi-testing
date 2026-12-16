@@ -395,7 +395,10 @@ export class IBMiTestRunner {
                         if (assertionResult.message) {
                             const message = assertionResult.errorType ? `${assertionResult.errorType}: ${assertionResult.message}` : assertionResult.message;
                             const testMessage = new TestMessage(message);
-                            const range = assertionResult.line ? new Position(assertionResult.line - 1, 0) : testItem.range;
+                            const range = assertionResult.line !== undefined &&
+                                Number.isInteger(assertionResult.line) &&
+                                assertionResult.line >= 0 ?
+                                new Position(assertionResult.line - 1, 0) : testItem.range;
                             testMessage.location = range ? new Location(testItem.uri!, range) : undefined;
 
                             if (assertionResult.expected) {
@@ -449,7 +452,9 @@ export class IBMiTestRunner {
                         if (assertionResult.message) {
                             const message = assertionResult.errorType ? `${assertionResult.errorType}: ${assertionResult.message}` : assertionResult.message;
                             const testMessage = new TestMessage(message);
-                            const range = assertionResult.line ? new Position(assertionResult.line - 1, 0) : testItem.range;
+                            const range = assertionResult.line !== undefined &&
+                                Number.isInteger(assertionResult.line) &&
+                                assertionResult.line >= 0 ? new Position(assertionResult.line - 1, 0) : testItem.range;
                             testMessage.location = range ? new Location(testItem.uri!, range) : undefined;
 
                             if (assertionResult.expected) {

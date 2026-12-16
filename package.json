@@ -43,10 +43,17 @@
     "jsonValidation": [
       {
         "fileMatch": [
-          "testing.json",
-          "TESTING.JSON"
+          "file:///**/*/testing.json",
+          "file:///**/*/TESTING.JSON"
         ],
-        "url": "./api/schemas/testing.json"
+        "url": "./api/schemas/testing.local.json"
+      },
+      {
+        "fileMatch": [
+          "member:/**/*/testing.json",
+          "member:/**/*/TESTING.JSON"
+        ],
+        "url": "./api/schemas/testing.qsys.json"
       }
     ],
     "configuration": [
