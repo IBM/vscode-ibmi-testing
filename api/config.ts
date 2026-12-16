@@ -20,9 +20,9 @@ export abstract class BaseConfigHandler implements ConfigHandler {
 
     abstract getConfig(): Promise<TestingConfig | undefined>;
 
-    protected async validateConfig(config: TestingConfig | undefined, type: 'directory' | 'source file' | 'global'): Promise<void> {
+    protected async validateConfig(id: SchemaId, config: TestingConfig | undefined, type: 'directory' | 'source file' | 'global'): Promise<void> {
         if (config) {
-            const validatorResult = SchemaValidator.validateSchema(SchemaId.testing, config);
+            const validatorResult = SchemaValidator.validateSchema(id, config);
             if (validatorResult && validatorResult.errors.length > 0) {
                 const groupedErrors: { [property: string]: string[] } = {};
                 for (const error of validatorResult.errors) {
@@ -55,14 +55,14 @@ export class LocalConfigHandler extends BaseConfigHandler {
             const directoryConfig = directoryConfigPath ? await this.readConfig(directoryConfigPath) : undefined;
             if (directoryConfigPath && directoryConfig) {
                 await this.testOutputLogger.log(LogLevel.Info, `Found directory testing configuration at ${directoryConfigPath}:\n${JSON.stringify(directoryConfig, null, 2)}`);
-                await this.validateConfig(directoryConfig, 'directory');
+                await this.validateConfig(SchemaId.testingLocal, directoryConfig, 'directory');
             }
 
             const globalConfigPath = path.join(this.workspaceFolderPath, GLOBAL_CONFIG_DIRECTORY, TESTING_CONFIG_BASENAME);
             const globalConfig = await this.readConfig(globalConfigPath);
             if (globalConfig) {
                 await this.testOutputLogger.log(LogLevel.Info, `Found global testing configuration at ${globalConfigPath}:\n${JSON.stringify(globalConfig, null, 2)}`);
-                await this.validateConfig(globalConfig, 'global');
+                await this.validateConfig(SchemaId.testingLocal, globalConfig, 'global');
             }
 
             if (globalConfig || directoryConfig) {
@@ -132,14 +132,14 @@ export class IfsConfigHandler extends BaseConfigHandler {
             const directoryConfig = directoryConfigPath ? await this.readConfig(directoryConfigPath) : undefined;
             if (directoryConfigPath && directoryConfig) {
                 await this.testOutputLogger.log(LogLevel.Info, `Found directory testing configuration at ${directoryConfigPath.toString()}:\n${JSON.stringify(directoryConfig, null, 2)}`);
-                await this.validateConfig(directoryConfig, 'directory');
+                await this.validateConfig(SchemaId.testingLocal, directoryConfig, 'directory');
             }
 
             const globalConfigPath = path.posix.join(this.rootIfsPath, GLOBAL_CONFIG_DIRECTORY, TESTING_CONFIG_BASENAME);
             const globalConfig = await this.readConfig(globalConfigPath);
             if (globalConfig) {
                 await this.testOutputLogger.log(LogLevel.Info, `Found global testing configuration at ${globalConfigPath.toString()}:\n${JSON.stringify(globalConfig, null, 2)}`);
-                await this.validateConfig(globalConfig, 'global');
+                await this.validateConfig(SchemaId.testingLocal, globalConfig, 'global');
             }
 
             if (globalConfig || directoryConfig) {
@@ -215,7 +215,7 @@ export class QsysConfigHandler extends BaseConfigHandler {
             const memberConfig = await this.readConfig(parsedMemberPath, memberConfigPath);
             if (memberConfig) {
                 await this.testOutputLogger.log(LogLevel.Info, `Found source file testing configuration at ${memberConfigPath}:\n${JSON.stringify(memberConfig, null, 2)}`);
-                await this.validateConfig(memberConfig, 'source file');
+                await this.validateConfig(SchemaId.testingQsys, memberConfig, 'source file');
             }
 
             const parsedGlobalPath = parsedMemberPath;
@@ -227,7 +227,7 @@ export class QsysConfigHandler extends BaseConfigHandler {
             const globalConfig = await this.readConfig(parsedGlobalPath, globalConfigPath);
             if (globalConfig) {
                 await this.testOutputLogger.log(LogLevel.Info, `Found global testing configuration at ${globalConfigPath}:\n${JSON.stringify(globalConfig, null, 2)}`);
-                await this.validateConfig(globalConfig, 'global');
+                await this.validateConfig(SchemaId.testingQsys, globalConfig, 'global');
             }
 
             if (globalConfig || memberConfig) {

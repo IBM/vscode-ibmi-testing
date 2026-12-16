@@ -1,8 +1,10 @@
 import { Validator, ValidatorResult } from "jsonschema";
-import testingSchema from "./testing.json";
+import testingLocalSchema from "./testing.local.json";
+import testingQsysSchema from "./testing.qsys.json";
 
 export enum SchemaId {
-    testing = '/testing'
+    testingLocal = '/testingLocal',
+    testingQsys = '/testingQsys'
 }
 
 export class SchemaValidator {
@@ -10,8 +12,10 @@ export class SchemaValidator {
 
     public static initialize() {
         this.validator = new Validator();
-        const testing = { ...testingSchema, id: SchemaId.testing };
-        this.validator.addSchema(testing);
+        const testingLocal = { ...testingLocalSchema, id: SchemaId.testingLocal };
+        this.validator.addSchema(testingLocal);
+        const testingQsys = { ...testingQsysSchema, id: SchemaId.testingQsys };
+        this.validator.addSchema(testingQsys);
     }
 
     public static getValidator(): Validator {
