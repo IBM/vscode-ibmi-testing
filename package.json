@@ -76,7 +76,7 @@
               "type": "string",
               "description": "The name of a library to exclude."
             },
-            "markdownDescription": "A set of libraries to exclude when searching for tests in the library list. The `&PRODUCT_LIBRARY` variable resolves to the RPGUnit product library specified in the `IBM i Testing.productLibrary` setting above."
+            "markdownDescription": "A set of libraries to exclude when searching for tests in the library list. The `&PRODUCT_LIBRARY` variable resolves to the name of the RPGUnit product library specified in the `IBM i Testing.productLibrary` setting above."
           },
           "IBM i Testing.testSourceFiles": {
             "order": 2,
