@@ -73,7 +73,7 @@ export namespace Configuration {
 
         for (const section of Object.values(Section)) {
             let value = Configuration.get<ValueType>(section);
-            if (value === undefined || (Array.isArray(value) && value.length === 0)) {
+            if (value === undefined) {
                 value = defaultConfigurations[section];
                 await Configuration.set(section, value);
             }
