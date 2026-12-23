@@ -1,3 +1,4 @@
+import IBMi from "@halcyontech/vscode-ibmi-types/api/IBMi";
 import { ConfigurationTarget, LogLevel, workspace } from "vscode";
 import { testOutputLogger } from "./extension";
 import { RPGUnitInfo } from "./components/rpgUnit/info";
@@ -23,6 +24,7 @@ type ValueType = string | string[] | TestStubPreferences | LibraryListValidation
 
 export enum Section {
     productLibrary = 'productLibrary',
+    excludedLibraries = 'excludedLibraries',
     testSourceFiles = 'testSourceFiles',
     testStubPreferences = 'testStubPreferences',
     libraryListValidation = 'libraryListValidation',
@@ -37,6 +39,7 @@ export enum Section {
 
 export const defaultConfigurations: { [T in Section]: ValueType } = {
     [Section.productLibrary]: RPGUnitInfo.LIBRARY_NAME,
+    [Section.excludedLibraries]: ['&PRODUCT_LIBRARY'],
     [Section.testSourceFiles]: ['QTESTSRC'],
     [Section.testStubPreferences]: {
         "Show Test Stub Preview": true,
@@ -92,6 +95,16 @@ export namespace Configuration {
         }
 
         return value;
+    }
+
+    export function getExcludedLibraries(connection: IBMi): string[] {
+        const productLibrary = getOrFallback<string>(Section.productLibrary);
+        const excludedLibraries = getOrFallback<string[]>(Section.excludedLibraries);
+
+        const resolvedLibraries = excludedLibraries.map(library => library.toUpperCase() === '&PRODUCT_LIBRARY' ? productLibrary : library);
+        const upperCasedLibraries = resolvedLibraries.map(library => connection.upperCaseName(library));
+
+        return upperCasedLibraries;
     }
 
     export async function set(section: Section, value: any): Promise<void> {

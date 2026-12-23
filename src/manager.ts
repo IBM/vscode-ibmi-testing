@@ -142,7 +142,9 @@ export class IBMiTestManager {
 
             libraries.push(...libraryList.libraryList);
         }
-        libraries = Array.from(new Set(libraries));
+        const excludedLibraries = Configuration.getExcludedLibraries(connection);
+        libraries = Array.from(new Set(libraries))
+            .filter(library => !excludedLibraries.includes(connection.upperCaseName(library)));
         const testSourceFiles = Configuration.getOrFallback<string[]>(Section.testSourceFiles)
             .map(file => connection.upperCaseName(file));
         const testSuffixes = ApiUtils.getTestSuffixes({ rpg: true, cobol: true });
@@ -410,11 +412,15 @@ export class IBMiTestManager {
             return;
         }
 
-        // If the test is a member, check if its source file is in the set of test source files to search in
+        // If the test is a member, check if its library is not excluded and its source file is in the set of test source files to search in
         if (uri.scheme === 'member') {
+            const excludedLibraries = Configuration.getExcludedLibraries(connection);
             const testSourceFiles = Configuration.getOrFallback<string[]>(Section.testSourceFiles)
                 .map(file => connection.upperCaseName(file));
             const parsedPath = connection.parserMemberPath(uri.path);
+            if (excludedLibraries.includes(connection.upperCaseName(parsedPath.library))) {
+                return;
+            }
             if (!testSourceFiles.includes(connection.upperCaseName(parsedPath.file))) {
                 return;
             }

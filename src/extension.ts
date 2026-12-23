@@ -43,7 +43,9 @@ export async function activate(context: ExtensionContext): Promise<IBMiTesting> 
 			await componentManager?.getRemoteState(RPGUnitInfo.FRAMEWORK_NAME);
 		}
 
-		if (event.affectsConfiguration(`${Configuration.group}.${Section.testSourceFiles}`)) {
+		if (event.affectsConfiguration(`${Configuration.group}.${Section.productLibrary}`) ||
+			event.affectsConfiguration(`${Configuration.group}.${Section.excludedLibraries}`) ||
+			event.affectsConfiguration(`${Configuration.group}.${Section.testSourceFiles}`)) {
 			if (manager) {
 				await manager.refreshTests();
 			}
