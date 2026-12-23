@@ -155,7 +155,7 @@ export class IBMiTestRunner {
             } else if (testFileItem.uri!.scheme === 'member') {
                 configHandler = new QsysConfigHandler(connection as any, testOutputLogger, testFileItem.uri!.path);
             } else {
-                configHandler = new IfsConfigHandler(connection as any, testOutputLogger, testBucketItem.uri!.path, testFileItem.uri!.fsPath);
+                configHandler = new IfsConfigHandler(connection as any, testOutputLogger, testBucketItem.uri!.path, testFileItem.uri!.path);
             }
             const testingConfig = await configHandler.getConfig();
 

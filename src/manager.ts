@@ -261,6 +261,50 @@ export class IBMiTestManager {
                     item: fileItem,
                     data: fileData
                 };
+            } else if (uri.scheme === 'streamfile') {
+                // Create a directory test item for each directory in the path if it does not exist
+                const directoryPath = path.posix.parse(uri.path).dir;
+                const directoryNames = directoryPath.split(path.posix.sep).filter((directoryName) => directoryName !== '');
+                if (directoryNames.length === 0) {
+                    // Tests directly in the root directory are not supported since there is no directory to add them to
+                    return;
+                }
+
+                let parentItem: TestItem | undefined;
+                let currentPath: string = path.posix.sep;
+                for (const directoryName of directoryNames) {
+                    currentPath = path.posix.join(currentPath, directoryName);
+                    const directoryUri = Uri.from({ scheme: 'streamfile', path: currentPath });
+                    let directoryItem = parentItem ? parentItem.children.get(directoryUri.toString()) : this.controller.items.get(directoryUri.toString());
+                    if (!directoryItem) {
+                        directoryItem = this.createTestItem(directoryUri.toString(), directoryUri, directoryName);
+                        if (parentItem) {
+                            parentItem.children.add(directoryItem);
+                        } else {
+                            this.controller.items.add(directoryItem);
+                        }
+                        await testOutputLogger.log(LogLevel.Info, `Created IFS directory test item for ${directoryUri.toString()}`);
+
+                        const directoryData = new TestData(directoryItem, 'directory');
+                        this.testMap.set(directoryItem, directoryData);
+                    }
+
+                    parentItem = directoryItem;
+                }
+
+                // Create streamfile test item
+                const directoryItem = parentItem!;
+                const streamfileItem = this.createTestItem(uri.toString(), uri, path.posix.parse(uri.path).base);
+                directoryItem.children.add(streamfileItem);
+                await testOutputLogger.log(LogLevel.Info, `Created stream file test item for ${uri.toString()}`);
+
+                const streamfileData = new TestFileData(streamfileItem, directoryItem);
+                this.testMap.set(streamfileItem, streamfileData);
+
+                return {
+                    item: streamfileItem,
+                    data: streamfileData
+                };
             } else if (uri.scheme === 'member') {
                 const ibmi = getInstance();
                 const connection = ibmi!.getConnection()!;
@@ -330,8 +374,8 @@ export class IBMiTestManager {
         const testItem = this.controller.createTestItem(id, label, uri);
         testItem.canResolveChildren = canResolveChildren;
 
-        const isLocal = uri.scheme === 'file';
-        const tagId = isLocal ? 'local' : 'qsys';
+        const tagId = uri.scheme === 'file' ? 'local' : 
+            uri.scheme === 'streamfile' ? 'ifs' : 'qsys';
         testItem.tags = [new TestTag(tagId)];
 
         return testItem;
@@ -361,7 +405,7 @@ export class IBMiTestManager {
                 this.controller.items.delete(parentItem.id);
                 this.testMap.delete(parentItem);
 
-                const rootType = parentItem.uri?.scheme === 'file' ? 'workspace' : 'object';
+                const rootType = parentItem.uri?.scheme === 'file' ? 'workspace' : parentItem.uri?.scheme === 'streamfile' ? 'IFS directory' : 'object';
                 await testOutputLogger.log(LogLevel.Info, `Deleted ${rootType} test item for ${parentItem.uri?.toString()}`);
                 break;
             }
@@ -369,7 +413,7 @@ export class IBMiTestManager {
             grandParentItem.children.delete(parentItem.id);
             this.testMap.delete(parentItem);
             parentItem = grandParentItem;
-            const intermediateType = parentItem.uri?.scheme === 'file' ? 'directory' : 'object';
+            const intermediateType = (parentItem.uri?.scheme === 'file' || parentItem.uri?.scheme === 'streamfile') ? 'directory' : 'object';
             await testOutputLogger.log(LogLevel.Info, `Deleted ${intermediateType} test item for ${parentItem.uri?.toString()}`);
         }
     }
@@ -399,7 +443,7 @@ export class IBMiTestManager {
         // Get test suffixes based on the URI scheme
         const testSuffixes = ApiUtils.getTestSuffixes({ rpg: true, cobol: true });
         let uriSpecificSuffixes: string[];
-        if (uri.scheme === 'file') {
+        if (uri.scheme === 'file' || uri.scheme === 'streamfile') {
             uriSpecificSuffixes = testSuffixes.ifs;
         } else if (uri.scheme === 'member') {
             uriSpecificSuffixes = testSuffixes.qsys;

@@ -156,7 +156,7 @@ export class IfsConfigHandler extends BaseConfigHandler {
     private async findConfig(ifsPath: string): Promise<string | undefined> {
         const parentDirectory = path.posix.dirname(ifsPath);
         if (parentDirectory.startsWith(this.rootIfsPath)) {
-            const configFilePath = path.join(parentDirectory, TESTING_CONFIG_BASENAME);
+            const configFilePath = path.posix.join(parentDirectory, TESTING_CONFIG_BASENAME);
 
             try {
                 const exists = await this.connection.getContent().testStreamFile(configFilePath, 'r');

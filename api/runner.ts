@@ -708,6 +708,10 @@ export class Runner {
                             } else {
                                 uri = { scheme: 'file', fsPath: coverageData.localPath, path: coverageData.localPath, fragment: '' };
                             }
+                        } else if (testSuite.uri.scheme === 'streamfile') {
+                            // Map code coverage results to IFS source files
+                            const ifsPath = `/${coverageData.path}`;
+                            uri = { scheme: 'streamfile', fsPath: ifsPath, path: ifsPath, fragment: '' };
                         } else {
                             // Map code coverage results to source members
                             let memberPath: string = '';
