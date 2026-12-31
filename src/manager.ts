@@ -7,14 +7,18 @@ import { ApiUtils } from "@ibm/ibmi-testing-api/apiUtils";
 import { Configuration, Section } from "./configuration";
 import { testOutputLogger } from "./extension";
 import { TestData, TestFileData } from "./testData";
-import { CompileMode } from "@ibm/ibmi-testing-api/types";
+import { LocalConfigHandler, QsysConfigHandler } from "@ibm/ibmi-testing-api/config";
+import { CompileMode, TestSuitePatterns } from "@ibm/ibmi-testing-api/types";
 import { TestRunResult } from "./types";
+import { GLOBAL_CONFIG_DIRECTORY, TESTING_CONFIG_BASENAME } from "../api/config";
 
 export class IBMiTestManager {
     public context: ExtensionContext;
     public testMap: WeakMap<TestItem, TestData>;
     public controller: TestController;
     public profiles: TestRunProfile[];
+    private localTestPatterns: Map<string, TestSuitePatterns> = new Map();
+    private qsysTestPatterns: Map<string, TestSuitePatterns> = new Map();
 
     constructor(context: ExtensionContext) {
         this.context = context;
@@ -84,7 +88,32 @@ export class IBMiTestManager {
         this.loadInitialTests();
     }
 
+    public async getWorkspacePatterns(workspaceFolder: WorkspaceFolder): Promise<TestSuitePatterns> {
+        let patterns = this.localTestPatterns.get(workspaceFolder.uri.toString());
+        if (!patterns) {
+            const config = await LocalConfigHandler.getGlobalConfig(workspaceFolder.uri.fsPath);
+            patterns = config?.testSuites ?? Configuration.getOrFallback<TestSuitePatterns>(Section.localTestSuites);
+            this.localTestPatterns.set(workspaceFolder.uri.toString(), patterns);
+        }
+        return patterns;
+    }
+
+    public async getQsysPatterns(connection: any, library: string): Promise<TestSuitePatterns> {
+        const upperLib = connection.upperCaseName(library);
+        let patterns = this.qsysTestPatterns.get(upperLib);
+        if (!patterns) {
+            const config = await QsysConfigHandler.getGlobalConfig(connection, library);
+            patterns = config?.testSuites ?? Configuration.getOrFallback<TestSuitePatterns>(Section.qsysTestSuites);
+            this.qsysTestPatterns.set(upperLib, patterns);
+        }
+        return patterns;
+    }
+
     async refreshTests(): Promise<void> {
+        // Clear cached test patterns
+        this.localTestPatterns.clear();
+        this.qsysTestPatterns.clear();
+
         // Remove all existing test items
         this.controller.items.forEach((item) => {
             this.controller.items.delete(item.id);
@@ -97,12 +126,23 @@ export class IBMiTestManager {
 
     async loadInitialTests(): Promise<void> {
         // Load local tests from workspace folders
-        const workspaceTestPatterns = this.getWorkspaceTestPatterns();
-        for await (const workspaceTestPattern of workspaceTestPatterns) {
-            await testOutputLogger.log(LogLevel.Info, `Searching for tests in workspace folder: ${workspaceTestPattern.workspaceFolder.name}`);
-            const fileUris = await workspace.findFiles(workspaceTestPattern.pattern);
-            for (const uri of fileUris) {
-                await this.loadFileOrMember(uri, false);
+        const workspaceFolders = workspace.workspaceFolders;
+        if (workspaceFolders) {
+            for (const workspaceFolder of workspaceFolders) {
+                await testOutputLogger.log(LogLevel.Info, `Searching for tests in workspace folder: ${workspaceFolder.name}`);
+                const patterns = await this.getWorkspacePatterns(workspaceFolder);
+                const includes = patterns.include && patterns.include.length > 0 ? patterns.include : ApiUtils.DEFAULT_LOCAL_TEST_INCLUDES;
+                for (const includePattern of includes) {
+                    const caseInsensitivePattern = ApiUtils.toCaseInsensitiveGlob(includePattern);
+                    const relativePattern = new RelativePattern(workspaceFolder, caseInsensitivePattern);
+                    const fileUris = await workspace.findFiles(relativePattern);
+                    for (const uri of fileUris) {
+                        const relativePath = workspace.asRelativePath(uri, false);
+                        if (ApiUtils.isLocalTestFile(relativePath, patterns)) {
+                            await this.loadFileOrMember(uri, false);
+                        }
+                    }
+                }
             }
         }
 
@@ -121,7 +161,6 @@ export class IBMiTestManager {
 
         // Get search parameters for tests in library list
         let libraries: string[] = [];
-        const workspaceFolders = workspace.workspaceFolders;
         if (workspaceFolders && workspaceFolders.length > 0) {
             for (const workspaceFolder of workspaceFolders) {
                 const libraryList = await ibmi!.getLibraryList(connection, workspaceFolder);
@@ -145,57 +184,64 @@ export class IBMiTestManager {
         const excludedLibraries = Configuration.getExcludedLibraries(connection);
         libraries = Array.from(new Set(libraries))
             .filter(library => !excludedLibraries.includes(connection.upperCaseName(library)));
-        const testSourceFiles = Configuration.getOrFallback<string[]>(Section.testSourceFiles)
-            .map(file => connection.upperCaseName(file));
-        const testSuffixes = ApiUtils.getTestSuffixes({ rpg: true, cobol: true });
-        const qsysExtensions = testSuffixes.qsys.map((suffix) => suffix.slice(1));
 
         // Load tests from library list
         await testOutputLogger.log(LogLevel.Info, `Searching for tests in library list: ${libraries.join('.LIB, ')}.LIB`);
-        const testMembers = await ApiUtils.getMemberList(connection as any, libraries, testSourceFiles, qsysExtensions);
-        for (const testMember of testMembers) {
-            const memberPath = testMember.asp ?
-                path.posix.join(testMember.asp, testMember.library, testMember.file, `${testMember.name}.${testMember.extension}`) :
-                path.posix.join(testMember.library, testMember.file, `${testMember.name}.${testMember.extension}`);
-            const uri = Uri.from({ scheme: 'member', path: `/${memberPath}` });
-            await this.loadFileOrMember(uri, false);
+        for (const library of libraries) {
+            const qsysPatterns = await this.getQsysPatterns(connection, library);
+            const testMembers = await ApiUtils.getMemberList(connection as any, [library], qsysPatterns);
+            for (const testMember of testMembers) {
+                const memberPath = testMember.asp ?
+                    path.posix.join(testMember.asp, testMember.library, testMember.file, `${testMember.name}.${testMember.extension}`) :
+                    path.posix.join(testMember.library, testMember.file, `${testMember.name}.${testMember.extension}`);
+                const uri = Uri.from({ scheme: 'member', path: `/${memberPath}` });
+                await this.loadFileOrMember(uri, false);
+            }
         }
     }
 
-    private getWorkspaceTestPatterns(): { workspaceFolder: WorkspaceFolder; pattern: RelativePattern; }[] {
+    private async startWatchingWorkspace(): Promise<void> {
         const workspaceFolders = workspace.workspaceFolders;
         if (!workspaceFolders) {
-            return [];
+            return;
         }
 
-        const testSuffixes = ApiUtils.getTestSuffixes({ rpg: true, cobol: true });
-        const pattern = testSuffixes.ifs.flatMap(suffix => [suffix, suffix.toLowerCase()]).join(',');
+        for (const workspaceFolder of workspaceFolders) {
+            const patterns = await this.getWorkspacePatterns(workspaceFolder);
+            const includes = patterns.include && patterns.include.length > 0 ? patterns.include : ApiUtils.DEFAULT_LOCAL_TEST_INCLUDES;
+            for (const includePattern of includes) {
+                const caseInsensitivePattern = ApiUtils.toCaseInsensitiveGlob(includePattern);
+                const relativePattern = new RelativePattern(workspaceFolder, caseInsensitivePattern);
+                const watcher = workspace.createFileSystemWatcher(relativePattern);
+                this.context.subscriptions.push(watcher);
 
-        return workspaceFolders.map((workspaceFolder: WorkspaceFolder) => {
-            return {
-                workspaceFolder,
-                pattern: new RelativePattern(workspaceFolder, `**/*{${pattern}}`)
+                watcher.onDidCreate(async (uri: Uri) => {
+                    const relativePath = workspace.asRelativePath(uri, false);
+                    if (ApiUtils.isLocalTestFile(relativePath, patterns)) {
+                        await this.loadFileOrMember(uri, false);
+                    }
+                });
+                // TODO: Handle remote source member changes
+                watcher.onDidChange(async (uri: Uri) => {
+                    const relativePath = workspace.asRelativePath(uri, false);
+                    if (ApiUtils.isLocalTestFile(relativePath, patterns)) {
+                        await this.loadFileOrMember(uri, true, true);
+                    }
+                });
+                watcher.onDidDelete(async (uri: Uri) => {
+                    await this.deleteTestItem(uri);
+                });
+            }
+
+            // Watch global testing configuration for changes
+            const configWatcher = workspace.createFileSystemWatcher(new RelativePattern(workspaceFolder, path.join(GLOBAL_CONFIG_DIRECTORY, TESTING_CONFIG_BASENAME)));
+            this.context.subscriptions.push(configWatcher);
+            const onConfigChange = async () => {
+                await this.refreshTests();
             };
-        });
-    }
-
-    private startWatchingWorkspace(): void {
-        const workspaceTestPatterns = this.getWorkspaceTestPatterns();
-
-        for (const workspaceTestPattern of workspaceTestPatterns) {
-            const watcher = workspace.createFileSystemWatcher(workspaceTestPattern.pattern);
-            this.context.subscriptions.push(watcher);
-
-            watcher.onDidCreate(async (uri: Uri) => {
-                await this.loadFileOrMember(uri, false);
-            });
-            // TODO: Handle remote source member changes
-            watcher.onDidChange(async (uri: Uri) => {
-                await this.loadFileOrMember(uri, true, true);
-            });
-            watcher.onDidDelete(async (uri: Uri) => {
-                await this.deleteTestItem(uri);
-            });
+            configWatcher.onDidCreate(onConfigChange);
+            configWatcher.onDidChange(onConfigChange);
+            configWatcher.onDidDelete(onConfigChange);
         }
     }
 
@@ -440,34 +486,33 @@ export class IBMiTestManager {
         const ibmi = getInstance();
         const connection = ibmi!.getConnection()!;
 
-        // Get test suffixes based on the URI scheme
-        const testSuffixes = ApiUtils.getTestSuffixes({ rpg: true, cobol: true });
-        let uriSpecificSuffixes: string[];
-        if (uri.scheme === 'file' || uri.scheme === 'streamfile') {
-            uriSpecificSuffixes = testSuffixes.ifs;
+        if (uri.scheme === 'file') {
+            const workspaceFolder = workspace.getWorkspaceFolder(uri);
+            if (!workspaceFolder) {
+                return;
+            }
+            const patterns = this.localTestPatterns.get(workspaceFolder.uri.toString()) ?? Configuration.getOrFallback<TestSuitePatterns>(Section.localTestSuites);
+            const relativePath = workspace.asRelativePath(uri, false);
+            if (!ApiUtils.isLocalTestFile(relativePath, patterns)) {
+                return;
+            }
+        } else if (uri.scheme === 'streamfile') {
+            const patterns = Configuration.getOrFallback<TestSuitePatterns>(Section.ifsTestSuites);
+            if (!ApiUtils.isIfsTestFile(uri.path, patterns)) {
+                return;
+            }
         } else if (uri.scheme === 'member') {
-            uriSpecificSuffixes = testSuffixes.qsys;
-        } else {
-            return;
-        }
-
-        // Check if the URI ends with any of the uri specific suffixes
-        if (!uriSpecificSuffixes.some(suffix => connection.upperCaseName(uri.path).endsWith(suffix))) {
-            return;
-        }
-
-        // If the test is a member, check if its library is not excluded and its source file is in the set of test source files to search in
-        if (uri.scheme === 'member') {
-            const excludedLibraries = Configuration.getExcludedLibraries(connection);
-            const testSourceFiles = Configuration.getOrFallback<string[]>(Section.testSourceFiles)
-                .map(file => connection.upperCaseName(file));
             const parsedPath = connection.parserMemberPath(uri.path);
+            const excludedLibraries = Configuration.getExcludedLibraries(connection);
             if (excludedLibraries.includes(connection.upperCaseName(parsedPath.library))) {
                 return;
             }
-            if (!testSourceFiles.includes(connection.upperCaseName(parsedPath.file))) {
+            const patterns = this.qsysTestPatterns.get(connection.upperCaseName(parsedPath.library)) ?? Configuration.getOrFallback<TestSuitePatterns>(Section.qsysTestSuites);
+            if (!ApiUtils.isQsysTestMember(connection as any, parsedPath.file, parsedPath.name, parsedPath.extension, patterns)) {
                 return;
             }
+        } else {
+            return;
         }
 
         const result = await this.getOrCreateFile(uri);

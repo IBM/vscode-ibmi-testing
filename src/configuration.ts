@@ -2,6 +2,8 @@ import IBMi from "@halcyontech/vscode-ibmi-types/api/IBMi";
 import { ConfigurationTarget, LogLevel, workspace } from "vscode";
 import { testOutputLogger } from "./extension";
 import { RPGUnitInfo } from "./components/rpgUnit/info";
+import { ApiUtils } from "@ibm/ibmi-testing-api/apiUtils";
+import { TestSuitePatterns } from "@ibm/ibmi-testing-api/types";
 
 export interface TestStubPreferences {
     "Show Test Stub Preview": boolean;
@@ -20,12 +22,14 @@ export interface LibraryListValidation {
     "QDEVTOOLS": boolean;
 }
 
-type ValueType = string | string[] | TestStubPreferences | LibraryListValidation;
+type ValueType = string | string[] | TestStubPreferences | LibraryListValidation | TestSuitePatterns;
 
 export enum Section {
     productLibrary = 'productLibrary',
     excludedLibraries = 'excludedLibraries',
-    testSourceFiles = 'testSourceFiles',
+    localTestSuites = 'localTestSuites',
+    ifsTestSuites = 'ifsTestSuites',
+    qsysTestSuites = 'qsysTestSuites',
     testStubPreferences = 'testStubPreferences',
     libraryListValidation = 'libraryListValidation',
     runOrder = 'runOrder',
@@ -40,7 +44,18 @@ export enum Section {
 export const defaultConfigurations: { [T in Section]: ValueType } = {
     [Section.productLibrary]: RPGUnitInfo.LIBRARY_NAME,
     [Section.excludedLibraries]: ['&PRODUCT_LIBRARY'],
-    [Section.testSourceFiles]: ['QTESTSRC'],
+    [Section.localTestSuites]: {
+        include: ApiUtils.DEFAULT_LOCAL_TEST_INCLUDES,
+        exclude: ApiUtils.DEFAULT_LOCAL_TEST_EXCLUDES
+    },
+    [Section.ifsTestSuites]: {
+        include: ApiUtils.DEFAULT_IFS_TEST_INCLUDES,
+        exclude: ApiUtils.DEFAULT_IFS_TEST_EXCLUDES
+    },
+    [Section.qsysTestSuites]: {
+        include: ApiUtils.DEFAULT_QSYS_TEST_INCLUDES,
+        exclude: ApiUtils.DEFAULT_QSYS_TEST_EXCLUDES
+    },
     [Section.testStubPreferences]: {
         "Show Test Stub Preview": true,
         "Test Source File": "QTESTSRC",

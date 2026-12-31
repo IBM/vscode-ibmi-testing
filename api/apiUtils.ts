@@ -1,40 +1,140 @@
 import IBMi from "vscode-ibmi/src/api/IBMi";
-import { IBMiMember }  from "vscode-ibmi/src/api/types";
+import { IBMiMember } from "vscode-ibmi/src/api/types";
 import * as fs from "fs";
 import path from "path";
+import { minimatch } from "minimatch";
+import { TestSuitePatterns } from "./types";
 
 export type Env = Record<string, string>;
 
 export namespace ApiUtils {
-    /**
-     * Get IFS and QSYS test suffixes. IFS test suffixes are identical to QSYS ones,
-     * but include `.TEST` along with the file extension.
-     */
-    export function getTestSuffixes(options: { rpg: boolean, cobol: boolean }): { ifs: string[], qsys: string[] } {
-        const localSuffix = '.TEST';
+    export const KNOWN_RPGLE_EXTENSIONS = [
+        ".RPGLE",
+        ".SQLRPGLE"
+    ];
 
-        // Supported extensions
-        const rpgleExt = `.RPGLE`;
-        const sqlrpgleExt = `.SQLRPGLE`;
-        const cobolExt = `.CBLLE`;
-        const sqlcobolExt = `.SQLCBLLE`;
+    export const KNOWN_COBOL_EXTENSIONS = [
+        ".CBLLE",
+        ".SQLCBLLE"
+    ];
 
-        const testSuffixes: { ifs: string[], qsys: string[] } = {
-            ifs: [],
-            qsys: []
+    export const DEFAULT_LOCAL_TEST_INCLUDES = [
+        "**/*.TEST.RPGLE",
+        "**/*.TEST.SQLRPGLE",
+        "**/*.TEST.CBLLE",
+        "**/*.TEST.SQLCBLLE"
+    ];
+
+    export const DEFAULT_LOCAL_TEST_EXCLUDES: string[] = [];
+
+    export const DEFAULT_IFS_TEST_INCLUDES = [
+        "**/*.TEST.RPGLE",
+        "**/*.TEST.SQLRPGLE",
+        "**/*.TEST.CBLLE",
+        "**/*.TEST.SQLCBLLE"
+    ];
+
+    export const DEFAULT_IFS_TEST_EXCLUDES: string[] = [];
+
+    export const DEFAULT_QSYS_TEST_INCLUDES = [
+        "QTESTSRC/*.RPGLE",
+        "QTESTSRC/*.SQLRPGLE",
+        "QTESTSRC/*.CBLLE",
+        "QTESTSRC/*.SQLCBLLE"
+    ];
+
+    export const DEFAULT_QSYS_TEST_EXCLUDES: string[] = [];
+
+    export interface QsysPattern {
+        file: string;
+        member: string;
+        extension: string;
+    }
+
+    export function parseQsysPattern(pattern: string): QsysPattern {
+        const normalized = pattern.trim().toUpperCase();
+        const slashIndex = normalized.indexOf('/');
+        let filePart = '*';
+        let memberWithExt = normalized;
+
+        if (slashIndex !== -1) {
+            filePart = normalized.substring(0, slashIndex) || '*';
+            memberWithExt = normalized.substring(slashIndex + 1) || '*.*';
+        }
+
+        const dotIndex = memberWithExt.lastIndexOf('.');
+        let memberPart = '*';
+        let extPart = '*';
+
+        if (dotIndex !== -1) {
+            memberPart = memberWithExt.substring(0, dotIndex) || '*';
+            extPart = memberWithExt.substring(dotIndex + 1) || '*';
+        } else {
+            memberPart = memberWithExt || '*';
+            extPart = '*';
+        }
+
+        return {
+            file: filePart,
+            member: memberPart,
+            extension: extPart
         };
+    }
 
-        if (options.rpg) {
-            testSuffixes.qsys.push(rpgleExt, sqlrpgleExt);
+    export function isLocalTestFile(relativePath: string, patterns?: TestSuitePatterns): boolean {
+        const includes = patterns?.include && patterns.include.length > 0 ? patterns.include : DEFAULT_LOCAL_TEST_INCLUDES;
+        const excludes = patterns?.exclude || DEFAULT_LOCAL_TEST_EXCLUDES;
+
+        const normalizedPath = relativePath.replace(/\\/g, '/');
+
+        const isIncluded = includes.some(pattern => minimatch(normalizedPath, pattern, { nocase: true, dot: true }));
+        if (!isIncluded) {
+            return false;
         }
 
-        if (options.cobol) {
-            testSuffixes.qsys.push(cobolExt, sqlcobolExt);
+        const isExcluded = excludes.some(pattern => minimatch(normalizedPath, pattern, { nocase: true, dot: true }));
+        return !isExcluded;
+    }
+
+    export function isIfsTestFile(relativePath: string, patterns?: TestSuitePatterns): boolean {
+        const includes = patterns?.include && patterns.include.length > 0 ? patterns.include : DEFAULT_IFS_TEST_INCLUDES;
+        const excludes = patterns?.exclude || DEFAULT_IFS_TEST_EXCLUDES;
+
+        const normalizedPath = relativePath.replace(/\\/g, '/');
+
+        const isIncluded = includes.some(pattern => minimatch(normalizedPath, pattern, { nocase: true, dot: true }));
+        if (!isIncluded) {
+            return false;
         }
 
-        testSuffixes.ifs.push(...testSuffixes.qsys.map(suffix => localSuffix + suffix));
+        const isExcluded = excludes.some(pattern => minimatch(normalizedPath, pattern, { nocase: true, dot: true }));
+        return !isExcluded;
+    }
 
-        return testSuffixes;
+    /**
+     * Convert a glob pattern into a case-insensitive glob pattern for VS Code file searching/watching.
+     * E.g. ".TEST.RPGLE" -> ".[tT][eE][sS][tT].[rR][pP][gG][lL][eE]"
+     */
+    export function toCaseInsensitiveGlob(pattern: string): string {
+        return pattern.replace(/[a-zA-Z]/g, (char) => `[${char.toLocaleLowerCase()}${char.toLocaleUpperCase()}]`);
+    }
+
+    export function isQsysTestMember(connection: IBMi, file: string, name: string, extension: string, patterns?: TestSuitePatterns): boolean {
+        const includes = patterns?.include && patterns.include.length > 0 ? patterns.include : DEFAULT_QSYS_TEST_INCLUDES;
+        const excludes = patterns?.exclude || DEFAULT_QSYS_TEST_EXCLUDES;
+
+        const upperFile = connection.upperCaseName(file);
+        const upperName = connection.upperCaseName(name);
+        const upperExt = connection.upperCaseName(extension);
+        const memberPath = path.posix.join(upperFile, `${upperName}.${upperExt}`);
+
+        const isIncluded = includes.some(pattern => minimatch(memberPath, connection.upperCaseName(pattern), { nocase: true }));
+        if (!isIncluded) {
+            return false;
+        }
+
+        const isExcluded = excludes.some(pattern => minimatch(memberPath, connection.upperCaseName(pattern), { nocase: true }));
+        return !isExcluded;
     }
 
     /**
@@ -140,8 +240,8 @@ export namespace ApiUtils {
     }
 
     export function isRPGLE(fsPath: string): boolean {
-        const rpgleTestSuffixes = ApiUtils.getTestSuffixes({ rpg: true, cobol: false });
-        return rpgleTestSuffixes.qsys.some(suffix => fsPath.toLocaleUpperCase().endsWith(suffix));
+        const upperPath = fsPath.toLocaleUpperCase();
+        return KNOWN_RPGLE_EXTENSIONS.some(ext => upperPath.endsWith(ext));
     }
 
     /**
@@ -161,7 +261,52 @@ export namespace ApiUtils {
         return flattenedCompileParams;
     }
 
-    export async function getMemberList(connection: IBMi, libraries: string[], sourceFiles: string[], extensions: string[]): Promise<IBMiMember[]> {
+    export async function getMemberList(connection: IBMi, libraries: string[], patterns?: TestSuitePatterns): Promise<IBMiMember[]> {
+        if (!libraries.length) {
+            return [];
+        }
+
+        const includes = patterns?.include && patterns.include.length > 0 ? patterns.include : DEFAULT_QSYS_TEST_INCLUDES;
+        const parsedIncludes = includes.map(parseQsysPattern);
+
+        const conditions: string[] = [
+            `LIBRARY IN (${libraries.map(library => `'${library}'`).join(`,`)})`
+        ];
+
+        const hasWildcardSourceFile = parsedIncludes.some(p => p.file === '*');
+        if (!hasWildcardSourceFile) {
+            const exactFiles = parsedIncludes.filter(p => !p.file.includes('*')).map(p => `'${p.file}'`);
+            const wildcardFiles = parsedIncludes.filter(p => p.file.includes('*')).map(p => `SOURCE_FILE LIKE '${p.file.replace(/\*/g, '%')}'`);
+
+            const fileConditions: string[] = [];
+            if (exactFiles.length > 0) {
+                fileConditions.push(`SOURCE_FILE IN (${Array.from(new Set(exactFiles)).join(',')})`);
+            }
+            if (wildcardFiles.length > 0) {
+                fileConditions.push(...wildcardFiles);
+            }
+            if (fileConditions.length > 0) {
+                conditions.push(`(${fileConditions.join(' OR ')})`);
+            }
+        }
+
+        const hasWildcardExt = parsedIncludes.some(p => p.extension === '*');
+        if (!hasWildcardExt) {
+            const exactExts = parsedIncludes.filter(p => !p.extension.includes('*')).map(p => `'${p.extension}'`);
+            const wildcardExts = parsedIncludes.filter(p => p.extension.includes('*')).map(p => `TYPE LIKE '${p.extension.replace(/\*/g, '%')}'`);
+
+            const extConditions: string[] = [];
+            if (exactExts.length > 0) {
+                extConditions.push(`TYPE IN (${Array.from(new Set(exactExts)).join(',')})`);
+            }
+            if (wildcardExts.length > 0) {
+                extConditions.push(...wildcardExts);
+            }
+            if (extConditions.length > 0) {
+                conditions.push(`(${extConditions.join(' OR ')})`);
+            }
+        }
+
         const statement =
             `WITH MEMBERS AS (
                         SELECT RTRIM(CAST(a.SYSTEM_TABLE_SCHEMA AS CHAR(10))) AS LIBRARY,
@@ -174,14 +319,16 @@ export namespace ApiUtils {
                     )
                     SELECT *
                         FROM MEMBERS
-                        WHERE LIBRARY IN (${libraries.map(library => `'${library}'`).join(`,`)})
-                            AND SOURCE_FILE IN (${sourceFiles.map(sourceFile => `'${sourceFile}'`).join(`,`)})
-                            AND TYPE IN (${extensions.map(extension => `'${extension}'`).join(`,`)})
+                        WHERE ${conditions.join(' AND ')}
                         ORDER BY NAME DESC`;
 
         const results = await connection.runSQL(statement);
         if (results.length) {
-            return Promise.all(results.map(async result => ({
+            const matchingResults = results.filter(result =>
+                isQsysTestMember(connection, String(result.SOURCE_FILE), String(result.NAME), String(result.TYPE), patterns)
+            );
+
+            return Promise.all(matchingResults.map(async result => ({
                 asp: await connection.getLibraryIAsp(String(result.LIBRARY)),
                 library: connection.sysNameInLocal(String(result.LIBRARY)),
                 file: connection.sysNameInLocal(String(result.SOURCE_FILE)),

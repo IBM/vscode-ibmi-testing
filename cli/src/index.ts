@@ -30,7 +30,6 @@ interface Options {
     localDirectory?: string;
     ifsDirectory?: string;
     library?: string;
-    sourceFiles?: string[];
     libraryList?: string[];
     currentLibrary?: string;
     codeCoverage?: CCLVL;
@@ -45,7 +44,6 @@ interface Options {
 const VERSION = pkg.version;
 const LOCAL_DIRECTORY = `.`;
 const IFS_DIRECTORY = `.`;
-const SOURCE_FILES = [`QTESTSRC`];
 const CODE_COVERAGE_LINE = `*LINE`;
 const CODE_COVERAGE_PROC = `*PROC`;
 const LOG_DIRECTORY = `.itest`;
@@ -86,10 +84,9 @@ function main() {
 
     // Setup CLI options
     program
-        .addOption(new Option(`--ld, --local-directory [path]`, `Local directory containing tests`).preset(LOCAL_DIRECTORY).conflicts([`library`, `source-files`]))
-        .addOption(new Option(`--id, --ifs-directory [path]`, `IFS directory containing containing tests`).preset(IFS_DIRECTORY).conflicts([`library`, `source-files`]))
+        .addOption(new Option(`--ld, --local-directory [path]`, `Local directory containing tests`).preset(LOCAL_DIRECTORY).conflicts(`library`))
+        .addOption(new Option(`--id, --ifs-directory [path]`, `IFS directory containing containing tests`).preset(IFS_DIRECTORY).conflicts(`library`))
         .addOption(new Option(`--l, --library <library>`, `Library containing tests.`).conflicts(`local-directory`))
-        .addOption(new Option(`--sf, --source-files <sourceFiles...>`, `Source files to search for tests.`).default(SOURCE_FILES).conflicts(`local-directory`))
         .addOption(new Option(`--ll, --library-list <libraries...>`, `Libraries to add to the library list.`))
         .addOption(new Option(`--cl, --current-library <library>`, `The current library to use for the test run.`))
         .addOption(new Option(`--cc, --code-coverage [ccLvl]`, `Run with code coverage`).preset(CODE_COVERAGE_LINE).choices([CODE_COVERAGE_LINE, CODE_COVERAGE_PROC]))
@@ -129,7 +126,6 @@ function main() {
                 spinner.fail(`The '--local-directory', '--ifs-directory', or '--library' option must be specified to indicate what tests to run.`);
                 exit(1);
             }
-            const sourceFiles = options.sourceFiles ? options.sourceFiles : SOURCE_FILES;
             const libraryList = options.libraryList ? options.libraryList : undefined;
             const currentLibrary = options.currentLibrary ? options.currentLibrary : undefined;
             const codeCoverage = options.codeCoverage ? options.codeCoverage : undefined;
@@ -315,7 +311,7 @@ function main() {
                 // Build test bucket and request
                 let testBucketBuilder: TestBucketBuilder;
                 if (library) {
-                    testBucketBuilder = new QsysTestBucketBuilder(testOutputLogger, codeCoverage, connection as any, library, sourceFiles);
+                    testBucketBuilder = new QsysTestBucketBuilder(testOutputLogger, codeCoverage, connection as any, library);
                 } else {
                     if (localDirectory) {
                         testBucketBuilder = new LocalTestBucketBuilder(testOutputLogger, codeCoverage, localDirectory);

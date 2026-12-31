@@ -2,6 +2,42 @@
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "type": "object",
     "properties": {
+        "testSuites": {
+            "type": "object",
+            "markdownDescription": "Specifies glob patterns for discovering test suites in the local workspace. This setting is only configurable in the global testing configuration (`.vscode/testing.json`).",
+            "default": {
+                "include": [
+                    "**/*.TEST.RPGLE",
+                    "**/*.TEST.SQLRPGLE",
+                    "**/*.TEST.CBLLE",
+                    "**/*.TEST.SQLCBLLE"
+                ],
+                "exclude": []
+            },
+            "properties": {
+                "include": {
+                    "type": "array",
+                    "markdownDescription": "Array of glob patterns to include when searching for test suites.",
+                    "default": [
+                        "**/*.TEST.RPGLE",
+                        "**/*.TEST.SQLRPGLE",
+                        "**/*.TEST.CBLLE",
+                        "**/*.TEST.SQLCBLLE"
+                    ],
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "exclude": {
+                    "type": "array",
+                    "markdownDescription": "Array of glob patterns to exclude when searching for or watching test suites.",
+                    "default": [],
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
         "rpgunit": {
             "type": "object",
             "markdownDescription": "RPGUnit Configuration",
@@ -1045,6 +1081,15 @@
         {
             "label": "IBM i Testing Configuration",
             "body": {
+                "testSuites": {
+                    "include": [
+                        "**/*.TEST.RPGLE",
+                        "**/*.TEST.SQLRPGLE",
+                        "**/*.TEST.CBLLE",
+                        "**/*.TEST.SQLCBLLE"
+                    ],
+                    "exclude": []
+                },
                 "rpgunit": {
                     "rucrtrpg": {
                         "tstPgm": "&CURLIB/&SHORTNAME",

@@ -67,9 +67,10 @@ export class LocalTestBucketBuilder extends TestBucketBuilder {
         const allFiles = await this.recursivelyReadDirectory(this.localDirectory);
 
         // Get test files
-        const testSuffixes = ApiUtils.getTestSuffixes({ rpg: true, cobol: true });
+        const globalConfig = await LocalConfigHandler.getGlobalConfig(this.localDirectory);
         const testFiles = allFiles.filter((file) => {
-            return testSuffixes.ifs.some(suffix => file.toLocaleUpperCase().endsWith(suffix));
+            const relativePath = path.relative(this.localDirectory, file);
+            return ApiUtils.isLocalTestFile(relativePath, globalConfig?.testSuites);
         });
 
         // Get tests cases
@@ -157,9 +158,10 @@ export class IfsTestBucketBuilder extends TestBucketBuilder {
         const allFiles = await this.recursivelyReadDirectory(this.ifsDirectory);
 
         // Get test files
-        const testSuffixes = ApiUtils.getTestSuffixes({ rpg: true, cobol: true });
+        const globalConfig = await IfsConfigHandler.getGlobalConfig(this.connection, this.ifsDirectory);
         const testFiles = allFiles.filter((file) => {
-            return testSuffixes.ifs.some(suffix => file.path.toLocaleUpperCase().endsWith(suffix));
+            const relativePath = path.posix.relative(this.ifsDirectory, file.path);
+            return ApiUtils.isIfsTestFile(relativePath, globalConfig?.testSuites);
         });
 
         // Get tests cases
@@ -221,13 +223,11 @@ export class IfsTestBucketBuilder extends TestBucketBuilder {
 export class QsysTestBucketBuilder extends TestBucketBuilder {
     private connection: IBMi;
     private library: string;
-    private testSourceFiles: string[];
 
-    constructor(testOutputLogger: TestOutputLogger, ccLvl: CCLVL | undefined, connection: IBMi, library: string, testSourceFiles: string[]) {
+    constructor(testOutputLogger: TestOutputLogger, ccLvl: CCLVL | undefined, connection: IBMi, library: string) {
         super(testOutputLogger, ccLvl);
         this.connection = connection;
         this.library = library;
-        this.testSourceFiles = testSourceFiles;
     }
 
     async getTestBuckets(): Promise<TestBucket[]> {
@@ -246,9 +246,8 @@ export class QsysTestBucketBuilder extends TestBucketBuilder {
 
         // Get test members
         await this.testOutputLogger.log(LogLevel.Info, `Searching for tests in : ${this.library}.LIB`);
-        const testSuffixes = ApiUtils.getTestSuffixes({ rpg: true, cobol: true });
-        const qsysExtensions = testSuffixes.qsys.map((suffix) => suffix.slice(1));
-        const testMembers = await ApiUtils.getMemberList(this.connection, [this.library], this.testSourceFiles, qsysExtensions);
+        const globalConfig = await QsysConfigHandler.getGlobalConfig(this.connection, this.library);
+        const testMembers = await ApiUtils.getMemberList(this.connection, [this.library], globalConfig?.testSuites);
 
         // Get tests cases
         const content = this.connection.getContent();

@@ -45,7 +45,9 @@ export async function activate(context: ExtensionContext): Promise<IBMiTesting> 
 
 		if (event.affectsConfiguration(`${Configuration.group}.${Section.productLibrary}`) ||
 			event.affectsConfiguration(`${Configuration.group}.${Section.excludedLibraries}`) ||
-			event.affectsConfiguration(`${Configuration.group}.${Section.testSourceFiles}`)) {
+			event.affectsConfiguration(`${Configuration.group}.${Section.localTestSuites}`) ||
+			event.affectsConfiguration(`${Configuration.group}.${Section.ifsTestSuites}`) ||
+			event.affectsConfiguration(`${Configuration.group}.${Section.qsysTestSuites}`)) {
 			if (manager) {
 				await manager.refreshTests();
 			}
