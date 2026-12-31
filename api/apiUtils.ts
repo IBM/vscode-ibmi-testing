@@ -213,11 +213,22 @@ export namespace ApiUtils {
 
             // Parse out the env lines
             envLines.forEach(line => {
-                if (!line.startsWith(`#`)) {
-                    const [key, value] = line.split(`=`);
-                    if (key.length > 0 && value.length > 0) {
-                        env[`${prefix}${key.trim()}`] = value.trim();
-                    }
+                // Ignore commented lines
+                const trimmedLine = line.trim();
+                if (trimmedLine.startsWith(`#`)) {
+                    return;
+                }
+
+                // Split on the first `=` only so values can contain `=`
+                const separatorIndex = trimmedLine.indexOf(`=`);
+                if (separatorIndex === -1) {
+                    return;
+                }
+
+                const key = trimmedLine.substring(0, separatorIndex).trim();
+                const value = trimmedLine.substring(separatorIndex + 1).trim();
+                if (key.length > 0 && value.length > 0) {
+                    env[`${prefix}${key}`] = value;
                 }
             });
         }
