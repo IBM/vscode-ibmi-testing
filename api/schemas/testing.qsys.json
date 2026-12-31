@@ -64,6 +64,7 @@
                     ]
                 },
                 "rucalltst": {
+                    "tstPgm": "&OPENLIB/&OPENMBR",
                     "order": "*API",
                     "libl": "*CURRENT",
                     "jobD": "*DFT",
@@ -877,6 +878,7 @@
                     "type": "object",
                     "markdownDescription": "The Call Tests (`RUCALLTST`) command runs a test suite or a test procedure.",
                     "default": {
+                        "tstPgm": "&OPENLIB/&OPENMBR",
                         "order": "*API",
                         "libl": "*CURRENT",
                         "jobD": "*DFT",
@@ -888,8 +890,8 @@
                     "properties": {
                         "tstPgm": {
                             "type": "string",
-                            "default": "",
-                            "markdownDescription": "Test program\n\nSpecifies the name of the test program (`*SRVPGM`). By default, this will be set to `&OPENLIB/&OPENMBR` for source members and `&CURLIB/&SHORTNAME` for local files. The following variables can be used:\n\n•`&OPENLIB`: Library name where the test source member lives\n\n•`&OPENSPF`: Source file name where the test source member lives\n\n•`&OPENMBR`: Name of the test source member\n\n•`&CURLIB`: Current library\n\n•`&NAME`: Name of the test file\n\n•`&SHORTNAME`: Shortened name of the test file\n\n•`&FULLPATH`: Full path of the file on the remote system"
+                            "default": "&OPENLIB/&OPENMBR",
+                            "markdownDescription": "Test program\n\nSpecifies the name of the test program (`*SRVPGM`). The following variables can be used:\n\n•`&OPENLIB`: Library name where the test source member lives\n\n•`&OPENMBR`: Name of the test source member\n\n•`&CURLIB`: Current library"
                         },
                         "order": {
                             "type": "string",
@@ -1127,6 +1129,7 @@
                         ]
                     },
                     "rucalltst": {
+                        "tstPgm": "&OPENLIB/&OPENMBR",
                         "order": "*API",
                         "libl": "*CURRENT",
                         "jobD": "*DFT",
