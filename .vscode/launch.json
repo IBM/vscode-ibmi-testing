@@ -18,6 +18,9 @@
 			"outFiles": [
 				"${workspaceFolder}/dist/**/*.js"
 			],
+			"sourceMapPathOverrides": {
+				"webpack://vscode-ibmi-testing/./node_modules/@ibm/ibmi-testing-api/*": "${workspaceFolder}/api/*"
+			},
 			"preLaunchTask": "${defaultBuildTask}"
 		},
 		{
