@@ -1,4 +1,5 @@
-import { AssertionResult, CompilationStatus, DeploymentStatus, Logger, LogLevel, MergedCoverageData, TestMetrics } from "./types";
+import { AssertionResult, CompilationStatus, DeploymentStatus, Logger, LogLevel, MergedCoverageData, TestMetrics, TestSuitePatterns } from "./types";
+import { ApiUtils } from "./apiUtils";
 import c from "ansi-colors";
 import * as path from "path";
 import { table, TableUserConfig } from "table";
@@ -10,6 +11,29 @@ export class TestLogger {
     constructor(testOutputLogger: Logger, testResultLogger: Logger) {
         this.testOutputLogger = testOutputLogger;
         this.testResultLogger = testResultLogger;
+    }
+
+    static async logSearch(testOutputLogger: Logger, type: 'local' | 'ifs' | 'qsys', location: string, patterns?: TestSuitePatterns) {
+        const defaultIncludes = type === 'local' ?
+            ApiUtils.DEFAULT_LOCAL_TEST_INCLUDES :
+            (type === 'ifs' ? ApiUtils.DEFAULT_IFS_TEST_INCLUDES : ApiUtils.DEFAULT_QSYS_TEST_INCLUDES);
+        const defaultExcludes = type === 'local' ?
+            ApiUtils.DEFAULT_LOCAL_TEST_EXCLUDES :
+            (type === 'ifs' ? ApiUtils.DEFAULT_IFS_TEST_EXCLUDES : ApiUtils.DEFAULT_QSYS_TEST_EXCLUDES);
+        const includes = patterns?.include && patterns.include.length > 0 ? patterns.include : defaultIncludes;
+        const excludes = patterns?.exclude || defaultExcludes;
+
+        const locationType = type === 'local' ?
+            'workspace folder' :
+            (type === 'ifs' ? 'IFS directory' : 'library');
+
+        await testOutputLogger.log(
+            LogLevel.Info,
+            `Searching for tests in ${locationType}:\n` +
+            `Location: ${location}\n` +
+            `Include: ${includes.length > 0 ? includes.join(', ') : 'N/A'}\n` +
+            `Exclude: ${excludes.length > 0 ? excludes.join(', ') : 'N/A'}`
+        );
     }
 
     async logComponentError(error: string) {
@@ -84,7 +108,7 @@ export class TestLogger {
             return;
         }
 
-        if(duration >= 1000) {
+        if (duration >= 1000) {
             return `${Number((duration / 1000).toFixed(2))}s`;
         } else {
             return `${Number(duration.toFixed(2))}ms`;

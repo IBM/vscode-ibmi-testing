@@ -9,6 +9,7 @@ import { testOutputLogger } from "./extension";
 import { TestData, TestFileData } from "./testData";
 import { LocalConfigHandler, QsysConfigHandler } from "@ibm/ibmi-testing-api/config";
 import { CompileMode, TestSuitePatterns } from "@ibm/ibmi-testing-api/types";
+import { TestLogger } from "@ibm/ibmi-testing-api/testLogger";
 import { TestRunResult } from "./types";
 import { GLOBAL_CONFIG_DIRECTORY, TESTING_CONFIG_BASENAME } from "../api/config";
 
@@ -129,8 +130,8 @@ export class IBMiTestManager {
         const workspaceFolders = workspace.workspaceFolders;
         if (workspaceFolders) {
             for (const workspaceFolder of workspaceFolders) {
-                await testOutputLogger.log(LogLevel.Info, `Searching for tests in workspace folder: ${workspaceFolder.name}`);
                 const patterns = await this.getWorkspacePatterns(workspaceFolder);
+                await TestLogger.logSearch(testOutputLogger, 'local', workspaceFolder.name, patterns);
                 const includes = patterns.include && patterns.include.length > 0 ? patterns.include : ApiUtils.DEFAULT_LOCAL_TEST_INCLUDES;
                 for (const includePattern of includes) {
                     const caseInsensitivePattern = ApiUtils.toCaseInsensitiveGlob(includePattern);
@@ -186,9 +187,9 @@ export class IBMiTestManager {
             .filter(library => !excludedLibraries.includes(connection.upperCaseName(library)));
 
         // Load tests from library list
-        await testOutputLogger.log(LogLevel.Info, `Searching for tests in library list: ${libraries.join('.LIB, ')}.LIB`);
         for (const library of libraries) {
             const qsysPatterns = await this.getQsysPatterns(connection, library);
+            await TestLogger.logSearch(testOutputLogger, 'qsys', `${library}.LIB:`, qsysPatterns);
             const testMembers = await ApiUtils.getMemberList(connection as any, [library], qsysPatterns);
             for (const testMember of testMembers) {
                 const memberPath = testMember.asp ?
