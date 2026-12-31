@@ -385,7 +385,7 @@ function main() {
                     getProductLibrary: function (): string {
                         return "RPGUNIT";
                     },
-                    getBaseExecutionParams: function (tstpgm: string, xmlStmf: string, tstPrc?: string): RUCALLTST {
+                    getBaseExecutionParams: function (tstpgm: string, xmlStmf: string, tstPrc?: string[]): RUCALLTST {
                         const testParams: RUCALLTST = {
                             tstPgm: tstpgm,
                             tstPrc: tstPrc,

@@ -322,7 +322,7 @@ export class IBMiTestRunner {
                 const productLibrary = connection.upperCaseName(Configuration.getOrFallback<string>(Section.productLibrary));
                 return productLibrary;
             },
-            getBaseExecutionParams: (tstpgm: string, xmlStmf: string, tstPrc?: string): RUCALLTST => {
+            getBaseExecutionParams: (tstpgm: string, xmlStmf: string, tstPrc?: string[]): RUCALLTST => {
                 const testParams: RUCALLTST = {
                     tstPgm: tstpgm,
                     tstPrc: tstPrc,

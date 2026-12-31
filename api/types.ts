@@ -230,7 +230,7 @@ export interface WrapperCmd {
 
 export interface RUCALLTST {
     tstPgm: string,
-    tstPrc?: string,
+    tstPrc?: string[],
     order?: string,
     detail?: string,
     output?: string,
