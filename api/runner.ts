@@ -172,14 +172,15 @@ export class Runner {
 
                 // Check compilation status
                 if (!isCompiled) {
-                    this.testMetrics.testFiles.errored++;
-
                     // Error out all test cases since compile failed
                     for (const testCase of testSuite.testCases) {
                         await this.testLogger.logTestCaseErrored(testCase.name, 0);
                         await this.testCallbacks.errored(testCase.uri, []);
                         this.testMetrics.testCases.errored++;
                     }
+
+                    // Error out the test suite
+                    this.testMetrics.testFiles.errored++;
                     continue;
                 }
 
@@ -530,6 +531,44 @@ export class Runner {
             testCases.push(...testSuite.testCases);
         }
 
+        // Precedence used to roll test case outcomes up into a test file status
+        const OUTCOME_SEVERITY: Record<TestOutcome, number> = {
+            success: 0,
+            failure: 1,
+            error: 2
+        };
+
+        // Track the overall status of the test file across all executions
+        let testFileStatus: TestOutcome = 'success';
+        const updateTestFileStatus = (outcome: TestOutcome) => {
+            if (OUTCOME_SEVERITY[outcome] > OUTCOME_SEVERITY[testFileStatus]) {
+                testFileStatus = outcome;
+            }
+        };
+
+        // Error out the given test case or all test cases if the entire suite was executed
+        const errorOutTestCases = async (testCase: TestCase | undefined, messages: string[]) => {
+            if (testCase) {
+                const assertionResults: AssertionResult[] = messages.map(message => ({
+                    outcome: 'error',
+                    message: message
+                }));
+                await this.testLogger.logTestCaseErrored(testCase.name, 0);
+                await this.testCallbacks.errored(testCase.uri, assertionResults);
+                await this.testLogger.logAssertionResult(assertionResults);
+                this.testMetrics.testCases.errored++;
+            } else {
+                await this.testLogger.logTestSuiteError(messages);
+                for (const suiteTestCase of testSuite.testCases) {
+                    await this.testLogger.logTestCaseErrored(suiteTestCase.name, 0);
+                    await this.testCallbacks.errored(suiteTestCase.uri, []);
+                    this.testMetrics.testCases.errored++;
+                }
+            }
+
+            updateTestFileStatus('error');
+        };
+
         for (const testCase of testCases) {
             if (testCase) {
                 await this.testCallbacks.started(testCase.uri);
@@ -626,34 +665,16 @@ export class Runner {
                 const env = testBucket.uri.scheme === 'file' ? await this.testCallbacks.getEnvConfig(testBucketPath) : {};
                 testResult = await this.connection.runCommand({ command: testCommand, environment: `ile`, env: env, getSpooledFiles: true });
             } catch (error: any) {
-                const assertionResult: AssertionResult[] = [{
-                    outcome: 'error',
-                    message: error.message ? error.message : error
-                }];
-                for (const testCase of testSuite.testCases) {
-                    await this.testLogger.logTestCaseErrored(testCase.name, 0);
-                    await this.testCallbacks.errored(testCase.uri, assertionResult);
-                    this.testMetrics.testCases.errored++;
-                    await this.testLogger.logAssertionResult(assertionResult);
-                }
-
-                this.testMetrics.testFiles.errored++;
+                // Error out since execution failed
+                await errorOutTestCases(testCase, [error.message ? error.message : error]);
+                continue;
             }
 
-            let hitRunTimeError: boolean = false;
-            let resolvedXmlStmf: string = testParams.xmlStmf;
+            let resolvedXmlStmf: string | undefined;
             const hasStdOut = testResult.stdout.length > 0;
             const hasStdErr = testResult.stderr.length > 0;
             if (hasStdOut) {
                 await this.testLogger.testOutputLogger.log(LogLevel.Info, `${testSuite.name} execution output:\n${testResult.stdout}`);
-                const lines = testResult.stdout.split('\n');
-                for (const line of lines) {
-                    const trimmedLine = line.trim();
-                    if (trimmedLine.startsWith('Runtime error: No test case found')) {
-                        await this.testLogger.logRunTimeWarning(trimmedLine);
-                        hitRunTimeError = true;
-                    }
-                }
 
                 const match = testResult.stdout.match(/XML file\s*:\s*([\s\S]*?)XML type\s*:/);
                 if (match && match.length >= 2) {
@@ -748,31 +769,57 @@ export class Runner {
                 }
             }
 
+            const handleNoXmlStmf = async () => {
+                // Check standard error for any error messages
+                const messages: string[] = [];
+                if (hasStdErr) {
+                    const lines = testResult.stderr.split('\n');
+                    for (const line of lines) {
+                        const trimmedLine = line.trim();
+                        if (
+                            trimmedLine.length === 0 ||
+                            trimmedLine.startsWith(`CPC2198`) || // Current library changed
+                            trimmedLine.startsWith(`CPC2101`) // Library list changed
+                        ) {
+                            continue;
+                        }
+                        messages.push(trimmedLine);
+                    }
+                }
+
+                if (messages.length === 0) {
+                    messages.push(`Failed to resolve XML file (${testParams.xmlStmf})`);
+                }
+
+                // Error out since XML file was not resolved
+                await errorOutTestCases(testCase, messages);
+            };
+
             // Parse XML test case results
             let testCaseResults: TestCaseResult[] = [];
             try {
-                const xmlStmfContent = (await content.downloadStreamfileRaw(resolvedXmlStmf)).toString();
-                const xmlAsJs = xmljs.xml2js(xmlStmfContent, { compact: false, alwaysChildren: true });
-                testCaseResults = XMLParser.parseTestResults(xmlAsJs, testSuite.uri.scheme === 'file' || testSuite.uri.scheme === 'streamfile');
-            } catch (error: any) {
-                const message = (error.code && error.code === 2 && error.message && error.message === `No such file`) ?
-                    `${error.message} (${resolvedXmlStmf})` :
-                    (error.message ? error.message : error);
-
-                for (const testCase of testSuite.testCases) {
-                    const assertionResult: AssertionResult[] = [{
-                        outcome: 'error',
-                        message: message
-                    }];
-                    await this.testLogger.logTestCaseErrored(testCase.name, 0);
-                    await this.testCallbacks.errored(testCase.uri, assertionResult);
-                    this.testMetrics.testCases.errored++;
-                    await this.testLogger.logAssertionResult(assertionResult);
+                if (resolvedXmlStmf) {
+                    const xmlStmfContent = (await content.downloadStreamfileRaw(resolvedXmlStmf)).toString();
+                    const xmlAsJs = xmljs.xml2js(xmlStmfContent, { compact: false, alwaysChildren: true });
+                    testCaseResults = XMLParser.parseTestResults(xmlAsJs, testSuite.uri.scheme === 'file' || testSuite.uri.scheme === 'streamfile');
+                } else {
+                    // Resolved XML file path was not found
+                    await handleNoXmlStmf();
+                    continue;
                 }
+            } catch (error: any) {
+                const noFile = error?.code === 2 && error?.message === `No such file`;
+                if (noFile) {
+                    // Resolved XML file path was found, but does not exist
+                    await handleNoXmlStmf();
+                } else {
+                    // Error out since parsing the XML file failed
+                    await errorOutTestCases(testCase, [error.message ? error.message : error]);
+                }
+                continue;
             }
 
             // Process test case results
-            let testFileStatus: TestOutcome = hitRunTimeError ? 'error' : 'success';
             for (const testCaseResult of testCaseResults) {
                 // const parentItem = isTestCase ? item.parent! : item;
 
@@ -784,12 +831,12 @@ export class Runner {
                         await this.testCallbacks.passed(mappedTestCase.uri, testCaseResult.time);
                         this.testMetrics.testCases.passed++;
                     } else if (testCaseResult.outcome === 'failure') {
-                        testFileStatus = testCaseResult.outcome;
+                        updateTestFileStatus(testCaseResult.outcome);
                         await this.testLogger.logTestCaseFailed(mappedTestCase.name, testCaseResult.results?.length || 0, testCaseResult.time);
                         await this.testCallbacks.failed(mappedTestCase.uri, testCaseResult.results || [], testCaseResult.time);
                         this.testMetrics.testCases.failed++;
                     } else if (testCaseResult.outcome === 'error') {
-                        testFileStatus = testCaseResult.outcome;
+                        updateTestFileStatus(testCaseResult.outcome);
                         await this.testLogger.logTestCaseErrored(mappedTestCase.name, testCaseResult.results?.length || 0, testCaseResult.time);
                         await this.testCallbacks.errored(mappedTestCase.uri, testCaseResult.results || [], testCaseResult.time);
                         this.testMetrics.testCases.errored++;
@@ -803,11 +850,11 @@ export class Runner {
                         // This should never happened
                         await this.testLogger.testOutputLogger.log(LogLevel.Error, `Test case ${testCaseResult.name} passed${testCaseResult.time !== undefined ? ` in ${testCaseResult.time}s` : ``} but was not mapped to a test item`);
                     } else if (testCaseResult.outcome === 'failure') {
-                        testFileStatus = testCaseResult.outcome;
+                        updateTestFileStatus(testCaseResult.outcome);
                         await this.testLogger.logTestCaseFailed(testCaseResult.name, testCaseResult.results?.length || 0, testCaseResult.time);
                         await this.testCallbacks.failed(testSuite.uri, testCaseResult.results || [], testCaseResult.time);
                     } else if (testCaseResult.outcome === 'error') {
-                        testFileStatus = testCaseResult.outcome;
+                        updateTestFileStatus(testCaseResult.outcome);
                         await this.testLogger.logTestCaseErrored(testCaseResult.name, testCaseResult.results?.length || 0, testCaseResult.time);
                         await this.testCallbacks.errored(testSuite.uri, testCaseResult.results || [], testCaseResult.time);
                     }
@@ -820,14 +867,14 @@ export class Runner {
                     await this.testLogger.logAssertionResult(testCaseResult.results);
                 }
             }
+        }
 
-            if (testFileStatus === 'success') {
-                this.testMetrics.testFiles.passed++;
-            } else if (testFileStatus === 'failure') {
-                this.testMetrics.testFiles.failed++;
-            } else if (testFileStatus === 'error') {
-                this.testMetrics.testFiles.errored++;
-            }
+        if (testFileStatus === 'success') {
+            this.testMetrics.testFiles.passed++;
+        } else if (testFileStatus === 'failure') {
+            this.testMetrics.testFiles.failed++;
+        } else if (testFileStatus === 'error') {
+            this.testMetrics.testFiles.errored++;
         }
     }
 

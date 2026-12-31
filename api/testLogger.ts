@@ -17,10 +17,6 @@ export class TestLogger {
         await this.testOutputLogger.log(LogLevel.Error, error);
     }
 
-    async logRunTimeWarning(error: string) {
-        await this.testResultLogger.append(`\t${c.yellow(`⚠  ${error}`)}`);
-    }
-
     async logWorkspace(workspaceName: string, numTestSuites: number) {
         await this.testResultLogger.append(`${c.bgBlue(` WORKSPACE `)} ${workspaceName} ${c.grey(`(${numTestSuites})`)}`);
         await this.testOutputLogger.log(LogLevel.Info, `Running tests in ${workspaceName}`);
@@ -72,6 +68,12 @@ export class TestLogger {
             await this.testOutputLogger.log(LogLevel.Warning, `Compilation cancelled for ${testSuiteName}`);
         }
 
+        for (const message of messages) {
+            await this.testResultLogger.append(`\t${c.yellow(`${message}`)}\r\n`);
+        }
+    }
+
+    async logTestSuiteError(messages: string[]) {
         for (const message of messages) {
             await this.testResultLogger.append(`\t${c.yellow(`${message}`)}\r\n`);
         }
@@ -274,7 +276,7 @@ export class TestLogger {
 
     async logCoverage(finalCoverageDatasets: MergedCoverageData[], coverageThresholds: string[]) {
         const yellow = coverageThresholds.length > 1 ? Number(coverageThresholds[0]) : Number(60);
-        const green = coverageThresholds.length > 0 ? Number(coverageThresholds[1]) : Number(90);
+        const green = coverageThresholds.length > 1 ? Number(coverageThresholds[1]) : Number(90);
         let totalUncoveredLines = 0;
         let totalCoveredLines = 0;
         let totalExecutableLines = 0;
