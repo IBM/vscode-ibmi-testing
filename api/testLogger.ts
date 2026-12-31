@@ -1,4 +1,5 @@
-import { AssertionResult, CompilationStatus, DeploymentStatus, Logger, LogLevel, MergedCoverageData, TestMetrics } from "./types";
+import { AssertionResult, CompilationStatus, DeploymentStatus, Logger, LogLevel, MergedCoverageData, TestMetrics, TestSuitePatterns } from "./types";
+import { ApiUtils } from "./apiUtils";
 import c from "ansi-colors";
 import * as path from "path";
 import { table, TableUserConfig } from "table";
@@ -12,13 +13,32 @@ export class TestLogger {
         this.testResultLogger = testResultLogger;
     }
 
+    static async logSearch(testOutputLogger: Logger, type: 'local' | 'ifs' | 'qsys', location: string, patterns?: TestSuitePatterns) {
+        const defaultIncludes = type === 'local' ?
+            ApiUtils.DEFAULT_LOCAL_TEST_INCLUDES :
+            (type === 'ifs' ? ApiUtils.DEFAULT_IFS_TEST_INCLUDES : ApiUtils.DEFAULT_QSYS_TEST_INCLUDES);
+        const defaultExcludes = type === 'local' ?
+            ApiUtils.DEFAULT_LOCAL_TEST_EXCLUDES :
+            (type === 'ifs' ? ApiUtils.DEFAULT_IFS_TEST_EXCLUDES : ApiUtils.DEFAULT_QSYS_TEST_EXCLUDES);
+        const includes = patterns?.include ?? defaultIncludes;
+        const excludes = patterns?.exclude || defaultExcludes;
+
+        const locationType = type === 'local' ?
+            'workspace folder' :
+            (type === 'ifs' ? 'IFS directory' : 'library');
+
+        await testOutputLogger.log(
+            LogLevel.Info,
+            `Searching for tests in ${locationType}:\n` +
+            `Location: ${location}\n` +
+            `Include: ${includes.length > 0 ? includes.join(', ') : 'N/A'}\n` +
+            `Exclude: ${excludes.length > 0 ? excludes.join(', ') : 'N/A'}`
+        );
+    }
+
     async logComponentError(error: string) {
         await this.testResultLogger.append(c.red(error));
         await this.testOutputLogger.log(LogLevel.Error, error);
-    }
-
-    async logRunTimeWarning(error: string) {
-        await this.testResultLogger.append(`\t${c.yellow(`⚠  ${error}`)}`);
     }
 
     async logWorkspace(workspaceName: string, numTestSuites: number) {
@@ -77,12 +97,18 @@ export class TestLogger {
         }
     }
 
+    async logTestSuiteError(messages: string[]) {
+        for (const message of messages) {
+            await this.testResultLogger.append(`\t${c.yellow(`${message}`)}\r\n`);
+        }
+    }
+
     private formatDuration(duration?: number): string | undefined {
         if (duration === undefined) {
             return;
         }
 
-        if(duration >= 1000) {
+        if (duration >= 1000) {
             return `${Number((duration / 1000).toFixed(2))}s`;
         } else {
             return `${Number(duration.toFixed(2))}ms`;
@@ -274,7 +300,7 @@ export class TestLogger {
 
     async logCoverage(finalCoverageDatasets: MergedCoverageData[], coverageThresholds: string[]) {
         const yellow = coverageThresholds.length > 1 ? Number(coverageThresholds[0]) : Number(60);
-        const green = coverageThresholds.length > 0 ? Number(coverageThresholds[1]) : Number(90);
+        const green = coverageThresholds.length > 1 ? Number(coverageThresholds[1]) : Number(90);
         let totalUncoveredLines = 0;
         let totalCoveredLines = 0;
         let totalExecutableLines = 0;

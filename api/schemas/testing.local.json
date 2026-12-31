@@ -2,11 +2,49 @@
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "type": "object",
     "properties": {
+        "testSuites": {
+            "type": "object",
+            "markdownDescription": "Specifies glob patterns for discovering test suites in the local workspace. This setting is only configurable in the global testing configuration (`.vscode/testing.json`).",
+            "default": {
+                "include": [
+                    "**/*.TEST.RPGLE",
+                    "**/*.TEST.SQLRPGLE",
+                    "**/*.TEST.CBLLE",
+                    "**/*.TEST.SQLCBLLE"
+                ],
+                "exclude": []
+            },
+            "properties": {
+                "include": {
+                    "type": "array",
+                    "markdownDescription": "Array of glob patterns to include when searching for test suites.",
+                    "default": [
+                        "**/*.TEST.RPGLE",
+                        "**/*.TEST.SQLRPGLE",
+                        "**/*.TEST.CBLLE",
+                        "**/*.TEST.SQLCBLLE"
+                    ],
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "exclude": {
+                    "type": "array",
+                    "markdownDescription": "Array of glob patterns to exclude when searching for or watching test suites.",
+                    "default": [],
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
         "rpgunit": {
             "type": "object",
             "markdownDescription": "RPGUnit Configuration",
             "default": {
                 "rucrtrpg": {
+                    "tstPgm": "&CURLIB/&SHORTNAME",
+                    "srcStmf": "&FULLPATH",
                     "tgtCcsid": "*JOB",
                     "dbgView": "*SOURCE",
                     "rpgPpOpt": "*LVL2",
@@ -15,6 +53,8 @@
                     ]
                 },
                 "rucrtcbl": {
+                    "tstPgm": "&CURLIB/&SHORTNAME",
+                    "srcStmf": "&FULLPATH",
                     "tgtCcsid": "*JOB",
                     "dbgView": "*SOURCE",
                     "cOption": [
@@ -22,6 +62,7 @@
                     ]
                 },
                 "rucalltst": {
+                    "tstPgm": "&CURLIB/&SHORTNAME",
                     "order": "*API",
                     "libl": "*CURRENT",
                     "jobD": "*DFT",
@@ -36,6 +77,8 @@
                     "type": "object",
                     "markdownDescription": "The Create RPG Test Suite (`RUCRTRPG`) command compiles RPGLE and SQLRPGLE source members containing test procedures into a iRPGUnit test suite service program.",
                     "default": {
+                        "tstPgm": "&CURLIB/&SHORTNAME",
+                        "srcStmf": "&FULLPATH",
                         "tgtCcsid": "*JOB",
                         "dbgView": "*SOURCE",
                         "rpgPpOpt": "*LVL2",
@@ -46,23 +89,13 @@
                     "properties": {
                         "tstPgm": {
                             "type": "string",
-                            "default": "",
-                            "markdownDescription": "Test program\n\nSpecifies the name of the test program (`*SRVPGM`) to create. By default, this will be set to `&OPENLIB/&OPENMBR` for source members and `&CURLIB/&SHORTNAME` for local files. The following variables can be used:\n\n•`&OPENLIB`: Library name where the test source member lives\n\n•`&OPENSPF`: Source file name where the test source member lives\n\n•`&OPENMBR`: Name of the test source member\n\n•`&CURLIB`: Current library\n\n•`&NAME`: Name of the test file\n\n•`&SHORTNAME`: Shortened name of the test file\n\n•`&FULLPATH`: Full path of the file on the remote system"
-                        },
-                        "srcFile": {
-                            "type": "string",
-                            "default": "",
-                            "markdownDescription": "Source file\n\nSpecifies the name of the source file containing a member with the same name as `TSTPGM`. By default, this will be set to `&OPENLIB/&OPENSPF` for source members. The following variables can be used:\n\n•`&OPENLIB`: Library name where the test source member lives\n\n•`&OPENSPF`: Source file name where the test source member lives\n\n•`&OPENMBR`: Name of the test source member\n\n•`&CURLIB`: Current library\n\n•`&NAME`: Name of the test file\n\n•`&SHORTNAME`: Shortened name of the test file\n\n•`&FULLPATH`: Full path of the file on the remote system"
-                        },
-                        "srcMbr": {
-                            "type": "string",
-                            "default": "",
-                            "markdownDescription": "Source member\n\nSpecifies the name of the member containing the source code to be compiled. By default, this will be set to `&OPENMBR` for source members. The following variables can be used:\n\n•`&OPENLIB`: Library name where the test source member lives\n\n•`&OPENSPF`: Source file name where the test source member lives\n\n•`&OPENMBR`: Name of the test source member\n\n•`&CURLIB`: Current library\n\n•`&NAME`: Name of the test file\n\n•`&SHORTNAME`: Shortened name of the test file\n\n•`&FULLPATH`: Full path of the file on the remote system"
+                            "default": "&CURLIB/&SHORTNAME",
+                            "markdownDescription": "Test program\n\nSpecifies the name of the test program (`*SRVPGM`) to create. The following variables can be used:\n\n•`&CURLIB`: Current library\n\n•`&SHORTNAME`: Shortened name of the test file\n\n•`&NAME`: Name of the test file"
                         },
                         "srcStmf": {
                             "type": "string",
-                            "default": "",
-                            "markdownDescription": "Source stream file\n\nSpecifies the path name of the stream file containing the source code to be compiled. By default, this will be set to `&FULLPATH` for local files. The following variables can be used:\n\n•`&OPENLIB`: Library name where the test source member lives\n\n•`&OPENSPF`: Source file name where the test source member lives\n\n•`&OPENMBR`: Name of the test source member\n\n•`&CURLIB`: Current library\n\n•`&NAME`: Name of the test file\n\n•`&SHORTNAME`: Shortened name of the test file\n\n•`&FULLPATH`: Full path of the file on the remote system"
+                            "default": "&FULLPATH",
+                            "markdownDescription": "Source stream file\n\nSpecifies the path name of the stream file containing the source code to be compiled. The following variables can be used:\n\n•`&FULLPATH`: Full path of the file on the remote system"
                         },
                         "text": {
                             "anyOf": [
@@ -422,6 +455,8 @@
                     "type": "object",
                     "markdownDescription": "The Create COBOL Test Suite (`RUCRTCBL`) command compiles CBLLE and SQLCBLLE source members containing test procedures into a iRPGUnit test suite service program.",
                     "default": {
+                        "tstPgm": "&CURLIB/&SHORTNAME",
+                        "srcStmf": "&FULLPATH",
                         "tgtCcsid": "*JOB",
                         "dbgView": "*SOURCE",
                         "cOption": [
@@ -431,23 +466,13 @@
                     "properties": {
                         "tstPgm": {
                             "type": "string",
-                            "default": "",
-                            "markdownDescription": "Test program\n\nSpecifies the name of the test program (`*SRVPGM`) to create. By default, this will be set to `&OPENLIB/&OPENMBR` for source members and `&CURLIB/&SHORTNAME` for local files. The following variables can be used:\n\n•`&OPENLIB`: Library name where the test source member lives\n\n•`&OPENSPF`: Source file name where the test source member lives\n\n•`&OPENMBR`: Name of the test source member\n\n•`&CURLIB`: Current library\n\n•`&NAME`: Name of the test file\n\n•`&SHORTNAME`: Shortened name of the test file\n\n•`&FULLPATH`: Full path of the file on the remote system"
-                        },
-                        "srcFile": {
-                            "type": "string",
-                            "default": "",
-                            "markdownDescription": "Source file\n\nSpecifies the name of the source file containing a member with the same name as `TSTPGM`. By default, this will be set to `&OPENLIB/&OPENSPF` for source members. The following variables can be used:\n\n•`&OPENLIB`: Library name where the test source member lives\n\n•`&OPENSPF`: Source file name where the test source member lives\n\n•`&OPENMBR`: Name of the test source member\n\n•`&CURLIB`: Current library\n\n•`&NAME`: Name of the test file\n\n•`&SHORTNAME`: Shortened name of the test file\n\n•`&FULLPATH`: Full path of the file on the remote system"
-                        },
-                        "srcMbr": {
-                            "type": "string",
-                            "default": "",
-                            "markdownDescription": "Source member\n\nSpecifies the name of the member containing the source code to be compiled. By default, this will be set to `&OPENMBR` for source members. The following variables can be used:\n\n•`&OPENLIB`: Library name where the test source member lives\n\n•`&OPENSPF`: Source file name where the test source member lives\n\n•`&OPENMBR`: Name of the test source member\n\n•`&CURLIB`: Current library\n\n•`&NAME`: Name of the test file\n\n•`&SHORTNAME`: Shortened name of the test file\n\n•`&FULLPATH`: Full path of the file on the remote system"
+                            "default": "&CURLIB/&SHORTNAME",
+                            "markdownDescription": "Test program\n\nSpecifies the name of the test program (`*SRVPGM`) to create. The following variables can be used:\n\n•`&CURLIB`: Current library\n\n•`&SHORTNAME`: Shortened name of the test file\n\n•`&NAME`: Name of the test file"
                         },
                         "srcStmf": {
                             "type": "string",
-                            "default": "",
-                            "markdownDescription": "Source stream file\n\nSpecifies the path name of the stream file containing the source code to be compiled. By default, this will be set to `&FULLPATH` for local files. The following variables can be used:\n\n•`&OPENLIB`: Library name where the test source member lives\n\n•`&OPENSPF`: Source file name where the test source member lives\n\n•`&OPENMBR`: Name of the test source member\n\n•`&CURLIB`: Current library\n\n•`&NAME`: Name of the test file\n\n•`&SHORTNAME`: Shortened name of the test file\n\n•`&FULLPATH`: Full path of the file on the remote system"
+                            "default": "&FULLPATH",
+                            "markdownDescription": "Source stream file\n\nSpecifies the path name of the stream file containing the source code to be compiled. The following variables can be used:\n\n•`&FULLPATH`: Full path of the file on the remote system"
                         },
                         "text": {
                             "anyOf": [
@@ -839,6 +864,7 @@
                     "type": "object",
                     "markdownDescription": "The Call Tests (`RUCALLTST`) command runs a test suite or a test procedure.",
                     "default": {
+                        "tstPgm": "&CURLIB/&SHORTNAME",
                         "order": "*API",
                         "libl": "*CURRENT",
                         "jobD": "*DFT",
@@ -851,7 +877,7 @@
                         "tstPgm": {
                             "type": "string",
                             "default": "",
-                            "markdownDescription": "Test program\n\nSpecifies the name of the test program (`*SRVPGM`). By default, this will be set to `&OPENLIB/&OPENMBR` for source members and `&CURLIB/&SHORTNAME` for local files. The following variables can be used:\n\n•`&OPENLIB`: Library name where the test source member lives\n\n•`&OPENSPF`: Source file name where the test source member lives\n\n•`&OPENMBR`: Name of the test source member\n\n•`&CURLIB`: Current library\n\n•`&NAME`: Name of the test file\n\n•`&SHORTNAME`: Shortened name of the test file\n\n•`&FULLPATH`: Full path of the file on the remote system"
+                            "markdownDescription": "Test program\n\nSpecifies the name of the test program (`*SRVPGM`). The following variables can be used:\n\n•`&CURLIB`: Current library\n\n•`&SHORTNAME`: Shortened name of the test file\n\n•`&NAME`: Name of the test file"
                         },
                         "order": {
                             "type": "string",
@@ -1057,8 +1083,19 @@
         {
             "label": "IBM i Testing Configuration",
             "body": {
+                "testSuites": {
+                    "include": [
+                        "**/*.TEST.RPGLE",
+                        "**/*.TEST.SQLRPGLE",
+                        "**/*.TEST.CBLLE",
+                        "**/*.TEST.SQLCBLLE"
+                    ],
+                    "exclude": []
+                },
                 "rpgunit": {
                     "rucrtrpg": {
+                        "tstPgm": "&CURLIB/&SHORTNAME",
+                        "srcStmf": "&FULLPATH",
                         "tgtCcsid": "*JOB",
                         "dbgView": "*SOURCE",
                         "rpgPpOpt": "*LVL2",
@@ -1067,6 +1104,8 @@
                         ]
                     },
                     "rucrtcbl": {
+                        "tstPgm": "&CURLIB/&SHORTNAME",
+                        "srcStmf": "&FULLPATH",
                         "tgtCcsid": "*JOB",
                         "dbgView": "*SOURCE",
                         "cOption": [
@@ -1074,6 +1113,7 @@
                         ]
                     },
                     "rucalltst": {
+                        "tstPgm": "&CURLIB/&SHORTNAME",
                         "order": "*API",
                         "libl": "*CURRENT",
                         "jobD": "*DFT",

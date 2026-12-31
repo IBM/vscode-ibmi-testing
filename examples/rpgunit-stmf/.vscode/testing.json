@@ -1,4 +1,13 @@
 {
+    "testSuites": {
+        "include": [
+            "**/*.TEST.RPGLE",
+            "**/*.TEST.SQLRPGLE",
+            "**/*.TEST.CBLLE",
+            "**/*.TEST.SQLCBLLE"
+        ],
+        "exclude": []
+    },
     "rpgunit": {
         "rucrtrpg": {
             "text": "QTEMPLATE tests",

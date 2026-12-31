@@ -21,7 +21,7 @@ export interface TestCallbacks {
     loadDiagnostics: (qualifiedObject: string, workspaceFolderPath?: string) => Promise<void>;
     getEnvConfig: (workspaceFolderPath: string) => Promise<Env>;
     getProductLibrary: () => string;
-    getBaseExecutionParams: (tstpgm: string, xmlStmf: string, tstPrc?: string) => RUCALLTST;
+    getBaseExecutionParams: (tstpgm: string, xmlStmf: string, tstPrc?: string[]) => RUCALLTST;
     setIsCompiled: (uri: BasicUri, isCompiled: boolean) => Promise<void>;
     started: (uri: BasicUri) => Promise<void>;
     skipped: (uri: BasicUri) => Promise<void>;
@@ -172,14 +172,15 @@ export class Runner {
 
                 // Check compilation status
                 if (!isCompiled) {
-                    this.testMetrics.testFiles.errored++;
-
                     // Error out all test cases since compile failed
                     for (const testCase of testSuite.testCases) {
                         await this.testLogger.logTestCaseErrored(testCase.name, 0);
                         await this.testCallbacks.errored(testCase.uri, []);
                         this.testMetrics.testCases.errored++;
                     }
+
+                    // Error out the test suite
+                    this.testMetrics.testFiles.errored++;
                     continue;
                 }
 
@@ -463,6 +464,39 @@ export class Runner {
         const content = this.connection.getContent();
         const config = this.connection.getConfig();
 
+        // Track the overall status of the test file across all test case results
+        let testFileStatus: TestOutcome = 'success';
+        const updateTestFileStatus = (outcome: TestOutcome) => {
+            // Precedence used to roll test case outcomes up into a test file status
+            const OUTCOME_SEVERITY: Record<TestOutcome, number> = {
+                success: 0,
+                failure: 1,
+                error: 2
+            };
+
+            if (OUTCOME_SEVERITY[outcome] > OUTCOME_SEVERITY[testFileStatus]) {
+                testFileStatus = outcome;
+            }
+        };
+
+        // Error out all test cases that were being executed and count the test file as errored
+        const errorOutTestCases = async (messages: string[]) => {
+            const assertionResults: AssertionResult[] = messages.map(message => ({
+                outcome: 'error',
+                message: message
+            }));
+
+            await this.testLogger.logTestSuiteError(messages);
+            for (const testCase of testSuite.testCases) {
+                await this.testLogger.logTestCaseErrored(testCase.name, 0);
+                await this.testCallbacks.errored(testCase.uri, assertionResults);
+                this.testMetrics.testCases.errored++;
+            }
+
+            // Error out the test suite
+            this.testMetrics.testFiles.errored++;
+        };
+
         let testBucketPath: string;
         let testSuitePath: string;
 
@@ -517,313 +551,328 @@ export class Runner {
             return;
         }
 
-        const qualifiedTstPgm = this.connection.upperCaseName(tstPgm.library ? `${tstPgm.library}/${tstPgm.name}` : tstPgm.name);
-
-        const testCases: (TestCase | undefined)[] = [];
-        if (testSuite.isEntireSuite) {
-            for (const testCase of testSuite.testCases) {
-                await this.testCallbacks.started(testCase.uri);
-            }
-
-            testCases.push(undefined);
-        } else {
-            testCases.push(...testSuite.testCases);
+        // Start each test case
+        for (const testCase of testSuite.testCases) {
+            await this.testCallbacks.started(testCase.uri);
         }
 
-        for (const testCase of testCases) {
-            if (testCase) {
-                await this.testCallbacks.started(testCase.uri);
-            }
+        // Determine test program and procedure param
+        const qualifiedTstPgm = this.connection.upperCaseName(tstPgm.library ? `${tstPgm.library}/${tstPgm.name}` : tstPgm.name);
+        const tstPrc = (testSuite.isEntireSuite || testSuite.testCases.length === 0) ? [`*ALL`] : testSuite.testCases.map(testCase => testCase.name);
 
-            const testStorage = IBMiTestStorage.getTestStorage(this.connection, `${tstPgm.name}${testCase?.name ? `_${testCase?.name}` : ``}`);
-            await this.testLogger.testOutputLogger.log(LogLevel.Info, `Test storage for ${testSuite.name}: ${JSON.stringify(testStorage)}`);
-            const xmlStmf = testStorage.RPGUNIT;
+        // Determine XML stream file param
+        const testStorage = IBMiTestStorage.getTestStorage(this.connection, tstPgm.name);
+        await this.testLogger.testOutputLogger.log(LogLevel.Info, `Test storage for ${testSuite.name}: ${JSON.stringify(testStorage)}`);
+        const xmlStmf = testStorage.RPGUNIT;
 
-            // Merge base execution params (ie. from VS Code settings) and execution params from config file
-            const baseExecutionParams = this.testCallbacks.getBaseExecutionParams(qualifiedTstPgm, xmlStmf, testCase?.name);
-            const rucalltst = testSuite.testingConfig?.rpgunit?.rucalltst;
-            const rucalltstProxyCmd = testSuite.testingConfig?.rpgunit?.rucalltst?.proxyCmd;
-            const rucalltstWrapperCmd = testSuite.testingConfig?.rpgunit?.rucalltst?.wrapperCmd;
-            if (rucalltst) {
-                delete (rucalltst as CommandOverrides).proxyCmd;
-                delete (rucalltst as CommandOverrides).wrapperCmd;
+        // Merge base execution params (ie. from VS Code settings) and execution params from config file
+        const baseExecutionParams = this.testCallbacks.getBaseExecutionParams(qualifiedTstPgm, xmlStmf, tstPrc);
+        const rucalltst = testSuite.testingConfig?.rpgunit?.rucalltst;
+        const rucalltstProxyCmd = testSuite.testingConfig?.rpgunit?.rucalltst?.proxyCmd;
+        const rucalltstWrapperCmd = testSuite.testingConfig?.rpgunit?.rucalltst?.wrapperCmd;
+        if (rucalltst) {
+            delete (rucalltst as CommandOverrides).proxyCmd;
+            delete (rucalltst as CommandOverrides).wrapperCmd;
+        }
+        const testParams: RUCALLTST = {
+            ...baseExecutionParams,
+            ...rucalltst
+        };
+
+        // Perform variable replacement
+        const keys = ['tstPgm'] as const;
+        for (const key of keys) {
+            if (testParams[key]) {
+                for (const [variable, value] of Object.entries(replacementVariables)) {
+                    if (value) {
+                        testParams[key] = testParams[key].replaceAll(variable, value);
+                    }
+                }
+
+                testParams[key] = this.connection.upperCaseName(testParams[key]);
             }
-            const testParams: RUCALLTST = {
-                ...baseExecutionParams,
-                ...rucalltst
+        }
+
+        // Wrap all test procedures in quotes (except special value *ALL)
+        testParams.tstPrc = testParams.tstPrc?.map((prc) => prc === `*ALL` ? prc : `'${prc}'`);
+
+        // Flatten test parameters and convert to strings
+        const flattenedTestParams = ApiUtils.flattenCommandParams(testParams);
+        const tstPrcs = flattenedTestParams.tstPrc;
+        delete flattenedTestParams.tstPrc;
+
+        // Build call tests command
+        const productLibrary = this.testCallbacks.getProductLibrary();
+        const testCommandName = rucalltstProxyCmd || `${productLibrary}/RUCALLTST`;
+        let testCommand = content.toCl(testCommandName, flattenedTestParams as any);
+
+        if (tstPrcs) {
+            testCommand += ` TSTPRC(${tstPrcs})`;
+        }
+
+        // Wrap call tests command if a wrapper command is specified
+        if (rucalltstWrapperCmd && rucalltstWrapperCmd.cmd) {
+            const cmd = `${rucalltstWrapperCmd.cmd}(${testCommand})`;
+            const params = rucalltstWrapperCmd.params || {};
+            testCommand = content.toCl(cmd, params);
+        }
+
+        // Build CODECOV command if code coverage is enabled
+        let coverageParams: CODECOV | undefined;
+        if (testSuite.ccLvl) {
+            const codecovProxyCmd = testSuite.testingConfig?.codecov?.proxyCmd;
+            const codecovWrapperCmd = testSuite.testingConfig?.codecov?.wrapperCmd;
+            coverageParams = {
+                cmd: testCommand,
+                module: [],
+                ccLvl: testSuite.ccLvl,
+                outStmf: testStorage.CODECOV,
             };
 
-            // Perform variable replacement
-            const keys = ['tstPgm'] as const;
-            for (const key of keys) {
-                if (testParams[key]) {
-                    for (const [variable, value] of Object.entries(replacementVariables)) {
-                        if (value) {
-                            testParams[key] = testParams[key].replaceAll(variable, value);
-                        }
-                    }
-
-                    testParams[key] = this.connection.upperCaseName(testParams[key]);
-                }
+            // Add the service program under test and modules from the testing config
+            coverageParams.module.push(`${qualifiedTstPgm} *SRVPGM *ALL`);
+            if (testSuite.testingConfig?.codecov?.module) {
+                coverageParams.module.push(...testSuite.testingConfig.codecov.module);
             }
+            coverageParams.module = coverageParams.module.map((m: string) => `(${m})`);
 
-            // Build call tests command
-            const productLibrary = this.testCallbacks.getProductLibrary();
-            const testCommandName = rucalltstProxyCmd || `${productLibrary}/RUCALLTST`;
-            let testCommand = content.toCl(testCommandName, testParams as any);
+            const flattenedCoverageParams = ApiUtils.flattenCommandParams(coverageParams);
+            const codecovCommandName = codecovProxyCmd || `QDEVTOOLS/CODECOV`;
+            let codecovCommand = `${codecovCommandName} CMD(${flattenedCoverageParams.cmd}) MODULE(${flattenedCoverageParams.module}) CCLVL(${flattenedCoverageParams.ccLvl}) OUTSTMF('${flattenedCoverageParams.outStmf}')`;
 
-            // Wrap call tests command if a wrapper command is specified
-            if (rucalltstWrapperCmd && rucalltstWrapperCmd.cmd) {
-                const cmd = `${rucalltstWrapperCmd.cmd}(${testCommand})`;
-                const params = rucalltstWrapperCmd.params || {};
+            // Append extra params from the codecov config (anything beyond the fields already in the hand-rolled command)
+            const knownCodecovKeys = new Set<string>([...Object.keys(flattenedCoverageParams), `proxyCmd`, `wrapperCmd`]);
+            const extraCodecovParams = Object.fromEntries(
+                Object.entries(testSuite.testingConfig?.codecov || {}).filter(([key]) => !knownCodecovKeys.has(key))
+            );
+            const flattenedExtraCodecovParams = ApiUtils.flattenCommandParams(extraCodecovParams);
+            codecovCommand = content.toCl(codecovCommand, flattenedExtraCodecovParams);
+
+            // Wrap code coverage command if a wrapper command is specified
+            if (codecovWrapperCmd && codecovWrapperCmd.cmd) {
+                const cmd = `${codecovWrapperCmd.cmd}(${codecovCommand})`;
+                const params = codecovWrapperCmd.params || {};
                 testCommand = content.toCl(cmd, params);
+            } else {
+                testCommand = codecovCommand;
             }
+        }
+        await this.testLogger.testOutputLogger.log(LogLevel.Info, `Running ${testSuite.name}: ${testCommand}`);
 
-            // Build CODECOV command if code coverage is enabled
-            let coverageParams: CODECOV | undefined;
-            if (testSuite.ccLvl) {
-                const codecovProxyCmd = testSuite.testingConfig?.codecov?.proxyCmd;
-                const codecovWrapperCmd = testSuite.testingConfig?.codecov?.wrapperCmd;
-                coverageParams = {
-                    cmd: testCommand,
-                    module: [],
-                    ccLvl: testSuite.ccLvl,
-                    outStmf: testStorage.CODECOV,
-                };
+        let testResult: any;
+        try {
+            const env = testBucket.uri.scheme === 'file' ? await this.testCallbacks.getEnvConfig(testBucketPath) : {};
+            testResult = await this.connection.runCommand({ command: testCommand, environment: `ile`, env: env, getSpooledFiles: true });
+        } catch (error: any) {
+            // Error out since execution failed
+            await errorOutTestCases([error.message ? error.message : error]);
+            return;
+        }
 
-                // Add the service program under test and modules from the testing config
-                coverageParams.module.push(`${qualifiedTstPgm} *SRVPGM *ALL`);
-                if (testSuite.testingConfig?.codecov?.module) {
-                    coverageParams.module.push(...testSuite.testingConfig.codecov.module);
-                }
-                coverageParams.module = coverageParams.module.map((m: string) => `(${m})`);
+        let resolvedXmlStmf: string | undefined;
+        const hasStdOut = testResult.stdout.length > 0;
+        const hasStdErr = testResult.stderr.length > 0;
+        if (hasStdOut) {
+            await this.testLogger.testOutputLogger.log(LogLevel.Info, `${testSuite.name} execution output:\n${testResult.stdout}`);
 
-                const flattenedCoverageParams = ApiUtils.flattenCommandParams(coverageParams);
-                const codecovCommandName = codecovProxyCmd || `QDEVTOOLS/CODECOV`;
-                let codecovCommand = `${codecovCommandName} CMD(${flattenedCoverageParams.cmd}) MODULE(${flattenedCoverageParams.module}) CCLVL(${flattenedCoverageParams.ccLvl}) OUTSTMF('${flattenedCoverageParams.outStmf}')`;
-
-                // Append extra params from the codecov config (anything beyond the fields already in the hand-rolled command)
-                const knownCodecovKeys = new Set<string>([...Object.keys(flattenedCoverageParams), `proxyCmd`, `wrapperCmd`]);
-                const extraCodecovParams = Object.fromEntries(
-                    Object.entries(testSuite.testingConfig?.codecov || {}).filter(([key]) => !knownCodecovKeys.has(key))
-                );
-                const flattenedExtraCodecovParams = ApiUtils.flattenCommandParams(extraCodecovParams);
-                codecovCommand = content.toCl(codecovCommand, flattenedExtraCodecovParams);
-
-                // Wrap code coverage command if a wrapper command is specified
-                if (codecovWrapperCmd && codecovWrapperCmd.cmd) {
-                    const cmd = `${codecovWrapperCmd.cmd}(${codecovCommand})`;
-                    const params = codecovWrapperCmd.params || {};
-                    testCommand = content.toCl(cmd, params);
-                } else {
-                    testCommand = codecovCommand;
-                }
+            const match = testResult.stdout.match(/XML file\s*:\s*([\s\S]*?)XML type\s*:/);
+            if (match && match.length >= 2) {
+                resolvedXmlStmf = match[1]
+                    .split(/\r?\n/)
+                    .map((line: string) => line.trim().slice(1, -1))
+                    .filter((line: string) => line.length > 0)
+                    .join('');
+            } else {
+                await this.testLogger.testOutputLogger.log(LogLevel.Warning, `Failed to extract resolved XML file from standard output`);
             }
-            await this.testLogger.testOutputLogger.log(LogLevel.Info, `Running ${testSuite.name}: ${testCommand}`);
+        } else {
+            await this.testLogger.testOutputLogger.log(LogLevel.Warning, `${testSuite.name} execution output:\nNone`);
+        }
 
-            let testResult: any;
-            try {
-                const env = testBucket.uri.scheme === 'file' ? await this.testCallbacks.getEnvConfig(testBucketPath) : {};
-                testResult = await this.connection.runCommand({ command: testCommand, environment: `ile`, env: env, getSpooledFiles: true });
-            } catch (error: any) {
-                const assertionResult: AssertionResult[] = [{
-                    outcome: 'error',
-                    message: error.message ? error.message : error
-                }];
-                for (const testCase of testSuite.testCases) {
-                    await this.testLogger.logTestCaseErrored(testCase.name, 0);
-                    await this.testCallbacks.errored(testCase.uri, assertionResult);
-                    this.testMetrics.testCases.errored++;
-                    await this.testLogger.logAssertionResult(assertionResult);
-                }
+        if (hasStdErr) {
+            await this.testLogger.testOutputLogger.log(LogLevel.Error, `${testSuite.name} execution error(s):\n${testResult.stderr}`);
 
-                this.testMetrics.testFiles.errored++;
-            }
-
-            let hitRunTimeError: boolean = false;
-            let resolvedXmlStmf: string = testParams.xmlStmf;
-            const hasStdOut = testResult.stdout.length > 0;
-            const hasStdErr = testResult.stderr.length > 0;
-            if (hasStdOut) {
-                await this.testLogger.testOutputLogger.log(LogLevel.Info, `${testSuite.name} execution output:\n${testResult.stdout}`);
-                const lines = testResult.stdout.split('\n');
-                for (const line of lines) {
-                    const trimmedLine = line.trim();
-                    if (trimmedLine.startsWith('Runtime error: No test case found')) {
-                        await this.testLogger.logRunTimeWarning(trimmedLine);
-                        hitRunTimeError = true;
-                    }
-                }
-
-                const match = testResult.stdout.match(/XML file\s*:\s*([\s\S]*?)XML type\s*:/);
+            if (!hasStdOut) {
+                const match = testResult.stderr.match(/Created XML file\s*\([^)]*\)\s*:\s*(.+)$/m);
                 if (match && match.length >= 2) {
-                    resolvedXmlStmf = match[1]
-                        .split(/\r?\n/)
-                        .map((line: string) => line.trim().slice(1, -1))
-                        .filter((line: string) => line.length > 0)
-                        .join('');
+                    resolvedXmlStmf = match[1];
                 } else {
-                    await this.testLogger.testOutputLogger.log(LogLevel.Warning, `Failed to extract resolved XML file from standard output`);
+                    await this.testLogger.testOutputLogger.log(LogLevel.Warning, `Failed to extract resolved XML file from standard error`);
                 }
-            } else {
-                await this.testLogger.testOutputLogger.log(LogLevel.Warning, `${testSuite.name} execution output:\nNone`);
+            }
+        } else {
+            await this.testLogger.testOutputLogger.log(LogLevel.Warning, `${testSuite.name} execution error(s):\nNone`);
+        }
+
+        if (testSuite.ccLvl) {
+            if (!this.mappedCoverageDatasets) {
+                this.mappedCoverageDatasets = [];
             }
 
-            if (hasStdErr) {
-                await this.testLogger.testOutputLogger.log(LogLevel.Error, `${testSuite.name} execution error(s):\n${testResult.stderr}`);
+            const codeCoverageParser = new CodeCoverageParser(this.connection, this.testCallbacks, this.testLogger, testSuite.ccLvl);
+            const codeCoverage = await codeCoverageParser.getCoverage(coverageParams!.outStmf);
+            if (codeCoverage) {
+                for (const coverageData of codeCoverage) {
+                    let uri: BasicUri;
+                    if (testSuite.uri.scheme === 'file') {
+                        // Map code coverage results from deploy directory to local workspace
+                        const deployDirectory = this.testCallbacks.getDeployDirectory(testBucketPath);
 
-                if (!hasStdOut) {
-                    const match = testResult.stderr.match(/Created XML file\s*\([^)]*\)\s*:\s*(.+)$/m);
-                    if (match && match.length >= 2) {
-                        resolvedXmlStmf = match[1];
-                    } else {
-                        await this.testLogger.testOutputLogger.log(LogLevel.Warning, `Failed to extract resolved XML file from standard error`);
-                    }
-                }
-            } else {
-                await this.testLogger.testOutputLogger.log(LogLevel.Warning, `${testSuite.name} execution error(s):\nNone`);
-            }
+                        if (`/${coverageData.path}`.startsWith(deployDirectory)) {
+                            // Get relative remote path to test
+                            const relativePathToTest = path.posix.relative(deployDirectory, `/${coverageData.path}`);
 
-            if (testSuite.ccLvl) {
-                if (!this.mappedCoverageDatasets) {
-                    this.mappedCoverageDatasets = [];
-                }
-
-                const codeCoverageParser = new CodeCoverageParser(this.connection, this.testCallbacks, this.testLogger, testSuite.ccLvl);
-                const codeCoverage = await codeCoverageParser.getCoverage(coverageParams!.outStmf);
-                if (codeCoverage) {
-                    for (const coverageData of codeCoverage) {
-                        let uri: BasicUri;
-                        if (testSuite.uri.scheme === 'file') {
-                            // Map code coverage results from deploy directory to local workspace
-                            const deployDirectory = this.testCallbacks.getDeployDirectory(testBucketPath);
-
-                            if (`/${coverageData.path}`.startsWith(deployDirectory)) {
-                                // Get relative remote path to test
-                                const relativePathToTest = path.posix.relative(deployDirectory, `/${coverageData.path}`);
-
-                                // Construct local path to test
-                                const localPath = path.join(testBucketPath, relativePathToTest);
-                                uri = { scheme: 'file', fsPath: localPath, path: localPath, fragment: '' };
-                            } else {
-                                uri = { scheme: 'file', fsPath: coverageData.localPath, path: coverageData.localPath, fragment: '' };
-                            }
+                            // Construct local path to test
+                            const localPath = path.join(testBucketPath, relativePathToTest);
+                            uri = { scheme: 'file', fsPath: localPath, path: localPath, fragment: '' };
                         } else {
-                            // Map code coverage results to source members
-                            let memberPath: string = '';
-                            const parts = coverageData.path.split('/');
+                            uri = { scheme: 'file', fsPath: coverageData.localPath, path: coverageData.localPath, fragment: '' };
+                        }
+                    } else if (testSuite.uri.scheme === 'streamfile') {
+                        // Map code coverage results to IFS source files
+                        const ifsPath = `/${coverageData.path}`;
+                        uri = { scheme: 'streamfile', fsPath: ifsPath, path: ifsPath, fragment: '' };
+                    } else {
+                        // Map code coverage results to source members
+                        let memberPath: string = '';
+                        const parts = coverageData.path.split('/');
 
-                            if (parts.length === 3 && parts[1].toLocaleUpperCase().endsWith('.FILE')) {
-                                // This is a temporary hack due to https://github.com/IBM/vscode-ibmi-testing/issues/70
-                                const library = parts[1].split('.')[0];
-                                const sourceFile = parts[0];
-                                const member = parts[2];
-                                memberPath = `/${library}/${sourceFile}/${member}`;
-                            } else {
-                                for (let index = 0; index < parts.length; index++) {
-                                    if (index !== parts.length - 1) {
-                                        const partName = parts[index].split('.');
-                                        if (partName.length > 0) {
-                                            memberPath += `/${partName[0]}`;
-                                        }
-                                    } else {
-                                        memberPath += `/${parts[index]}`;
+                        if (parts.length === 3 && parts[1].toLocaleUpperCase().endsWith('.FILE')) {
+                            // This is a temporary hack due to https://github.com/IBM/vscode-ibmi-testing/issues/70
+                            const library = parts[1].split('.')[0];
+                            const sourceFile = parts[0];
+                            const member = parts[2];
+                            memberPath = `/${library}/${sourceFile}/${member}`;
+                        } else {
+                            for (let index = 0; index < parts.length; index++) {
+                                if (index !== parts.length - 1) {
+                                    const partName = parts[index].split('.');
+                                    if (partName.length > 0) {
+                                        memberPath += `/${partName[0]}`;
                                     }
+                                } else {
+                                    memberPath += `/${parts[index]}`;
                                 }
                             }
-
-                            uri = { scheme: 'member', fsPath: memberPath, path: memberPath, fragment: '' };
                         }
 
-                        this.mappedCoverageDatasets.push({
-                            uri: uri,
-                            ccLvl: testSuite.ccLvl,
-                            coverageData: coverageData
-                        });
+                        uri = { scheme: 'member', fsPath: memberPath, path: memberPath, fragment: '' };
                     }
+
+                    this.mappedCoverageDatasets.push({
+                        uri: uri,
+                        ccLvl: testSuite.ccLvl,
+                        coverageData: coverageData
+                    });
+                }
+            }
+        }
+
+        const handleNoXmlStmf = async () => {
+            // Check standard error for any error messages
+            const messages: string[] = [];
+            if (hasStdErr) {
+                const lines = testResult.stderr.split('\n');
+                for (const line of lines) {
+                    const trimmedLine = line.trim();
+                    if (
+                        trimmedLine.length === 0 ||
+                        trimmedLine.startsWith(`CPC2198`) || // Current library changed
+                        trimmedLine.startsWith(`CPC2101`) // Library list changed
+                    ) {
+                        continue;
+                    }
+                    messages.push(trimmedLine);
                 }
             }
 
-            // Parse XML test case results
-            let testCaseResults: TestCaseResult[] = [];
-            try {
+            if (messages.length === 0) {
+                messages.push(`Failed to resolve XML file (${testParams.xmlStmf})`);
+            }
+
+            // Error out since XML file was not resolved
+            await errorOutTestCases(messages);
+        };
+
+        // Parse XML test case results
+        let testCaseResults: TestCaseResult[] = [];
+        try {
+            if (resolvedXmlStmf) {
                 const xmlStmfContent = (await content.downloadStreamfileRaw(resolvedXmlStmf)).toString();
                 const xmlAsJs = xmljs.xml2js(xmlStmfContent, { compact: false, alwaysChildren: true });
                 testCaseResults = XMLParser.parseTestResults(xmlAsJs, testSuite.uri.scheme === 'file' || testSuite.uri.scheme === 'streamfile');
-            } catch (error: any) {
-                const message = (error.code && error.code === 2 && error.message && error.message === `No such file`) ?
-                    `${error.message} (${resolvedXmlStmf})` :
-                    (error.message ? error.message : error);
+            } else {
+                // Resolved XML file path was not found
+                await handleNoXmlStmf();
+                return;
+            }
+        } catch (error: any) {
+            const noFile = error?.code === 2 && error?.message === `No such file`;
+            if (noFile) {
+                // Resolved XML file path was found, but does not exist
+                await handleNoXmlStmf();
+            } else {
+                // Error out since parsing the XML file failed
+                await errorOutTestCases([error.message ? error.message : error]);
+            }
+            return;
+        }
 
-                for (const testCase of testSuite.testCases) {
-                    const assertionResult: AssertionResult[] = [{
-                        outcome: 'error',
-                        message: message
-                    }];
-                    await this.testLogger.logTestCaseErrored(testCase.name, 0);
-                    await this.testCallbacks.errored(testCase.uri, assertionResult);
+        // Process test case results
+        for (const testCaseResult of testCaseResults) {
+            // const parentItem = isTestCase ? item.parent! : item;
+
+            const mappedTestCase = testSuite.testCases.find(testCase => testCase.name.toLocaleUpperCase() === testCaseResult.name);
+            if (mappedTestCase) {
+                // Test case result is mapped to a test item
+                if (testCaseResult.outcome === 'success') {
+                    await this.testLogger.logTestCasePassed(mappedTestCase.name, testCaseResult.results?.length || 0, testCaseResult.time);
+                    await this.testCallbacks.passed(mappedTestCase.uri, testCaseResult.time);
+                    this.testMetrics.testCases.passed++;
+                } else if (testCaseResult.outcome === 'failure') {
+                    updateTestFileStatus(testCaseResult.outcome);
+                    await this.testLogger.logTestCaseFailed(mappedTestCase.name, testCaseResult.results?.length || 0, testCaseResult.time);
+                    await this.testCallbacks.failed(mappedTestCase.uri, testCaseResult.results || [], testCaseResult.time);
+                    this.testMetrics.testCases.failed++;
+                } else if (testCaseResult.outcome === 'error') {
+                    updateTestFileStatus(testCaseResult.outcome);
+                    await this.testLogger.logTestCaseErrored(mappedTestCase.name, testCaseResult.results?.length || 0, testCaseResult.time);
+                    await this.testCallbacks.errored(mappedTestCase.uri, testCaseResult.results || [], testCaseResult.time);
                     this.testMetrics.testCases.errored++;
-                    await this.testLogger.logAssertionResult(assertionResult);
-                }
-            }
-
-            // Process test case results
-            let testFileStatus: TestOutcome = hitRunTimeError ? 'error' : 'success';
-            for (const testCaseResult of testCaseResults) {
-                // const parentItem = isTestCase ? item.parent! : item;
-
-                const mappedTestCase = testSuite.testCases.find(testCase => testCase.name.toLocaleUpperCase() === testCaseResult.name);
-                if (mappedTestCase) {
-                    // Test case result is mapped to a test item
-                    if (testCaseResult.outcome === 'success') {
-                        await this.testLogger.logTestCasePassed(mappedTestCase.name, testCaseResult.results?.length || 0, testCaseResult.time);
-                        await this.testCallbacks.passed(mappedTestCase.uri, testCaseResult.time);
-                        this.testMetrics.testCases.passed++;
-                    } else if (testCaseResult.outcome === 'failure') {
-                        testFileStatus = testCaseResult.outcome;
-                        await this.testLogger.logTestCaseFailed(mappedTestCase.name, testCaseResult.results?.length || 0, testCaseResult.time);
-                        await this.testCallbacks.failed(mappedTestCase.uri, testCaseResult.results || [], testCaseResult.time);
-                        this.testMetrics.testCases.failed++;
-                    } else if (testCaseResult.outcome === 'error') {
-                        testFileStatus = testCaseResult.outcome;
-                        await this.testLogger.logTestCaseErrored(mappedTestCase.name, testCaseResult.results?.length || 0, testCaseResult.time);
-                        await this.testCallbacks.errored(mappedTestCase.uri, testCaseResult.results || [], testCaseResult.time);
-                        this.testMetrics.testCases.errored++;
-                    }
-
-                    this.testMetrics.duration += testCaseResult.time || 0;
-                    this.testMetrics.assertions += testCaseResult.assertions || 0;
-                } else {
-                    // Test case result is not mapped to a test item (ie. setUpSuite, setUp, tearDown, tearDownSuite)
-                    if (testCaseResult.outcome === 'success') {
-                        // This should never happened
-                        await this.testLogger.testOutputLogger.log(LogLevel.Error, `Test case ${testCaseResult.name} passed${testCaseResult.time !== undefined ? ` in ${testCaseResult.time}s` : ``} but was not mapped to a test item`);
-                    } else if (testCaseResult.outcome === 'failure') {
-                        testFileStatus = testCaseResult.outcome;
-                        await this.testLogger.logTestCaseFailed(testCaseResult.name, testCaseResult.results?.length || 0, testCaseResult.time);
-                        await this.testCallbacks.failed(testSuite.uri, testCaseResult.results || [], testCaseResult.time);
-                    } else if (testCaseResult.outcome === 'error') {
-                        testFileStatus = testCaseResult.outcome;
-                        await this.testLogger.logTestCaseErrored(testCaseResult.name, testCaseResult.results?.length || 0, testCaseResult.time);
-                        await this.testCallbacks.errored(testSuite.uri, testCaseResult.results || [], testCaseResult.time);
-                    }
-
-                    this.testMetrics.duration += testCaseResult.time || 0;
-                    this.testMetrics.assertions += testCaseResult.assertions || 0;
                 }
 
-                if (testCaseResult.results) {
-                    await this.testLogger.logAssertionResult(testCaseResult.results);
+                this.testMetrics.duration += testCaseResult.time || 0;
+                this.testMetrics.assertions += testCaseResult.assertions || 0;
+            } else {
+                // Test case result is not mapped to a test item (ie. setUpSuite, setUp, tearDown, tearDownSuite)
+                if (testCaseResult.outcome === 'success') {
+                    // This should never happened
+                    await this.testLogger.testOutputLogger.log(LogLevel.Error, `Test case ${testCaseResult.name} passed${testCaseResult.time !== undefined ? ` in ${testCaseResult.time}s` : ``} but was not mapped to a test item`);
+                } else if (testCaseResult.outcome === 'failure') {
+                    updateTestFileStatus(testCaseResult.outcome);
+                    await this.testLogger.logTestCaseFailed(testCaseResult.name, testCaseResult.results?.length || 0, testCaseResult.time);
+                    await this.testCallbacks.failed(testSuite.uri, testCaseResult.results || [], testCaseResult.time);
+                } else if (testCaseResult.outcome === 'error') {
+                    updateTestFileStatus(testCaseResult.outcome);
+                    await this.testLogger.logTestCaseErrored(testCaseResult.name, testCaseResult.results?.length || 0, testCaseResult.time);
+                    await this.testCallbacks.errored(testSuite.uri, testCaseResult.results || [], testCaseResult.time);
                 }
+
+                this.testMetrics.duration += testCaseResult.time || 0;
+                this.testMetrics.assertions += testCaseResult.assertions || 0;
             }
 
-            if (testFileStatus === 'success') {
-                this.testMetrics.testFiles.passed++;
-            } else if (testFileStatus === 'failure') {
-                this.testMetrics.testFiles.failed++;
-            } else if (testFileStatus === 'error') {
-                this.testMetrics.testFiles.errored++;
+            if (testCaseResult.results) {
+                await this.testLogger.logAssertionResult(testCaseResult.results);
             }
+        }
+
+        if (testFileStatus === 'success') {
+            this.testMetrics.testFiles.passed++;
+        } else if (testFileStatus === 'failure') {
+            this.testMetrics.testFiles.failed++;
+        } else if (testFileStatus === 'error') {
+            this.testMetrics.testFiles.errored++;
         }
     }
 

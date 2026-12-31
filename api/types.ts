@@ -152,7 +152,13 @@ export interface TestMetrics {
     }
 }
 
+export interface TestSuitePatterns {
+    include?: string[],
+    exclude?: string[]
+}
+
 export interface TestingConfig {
+    testSuites?: TestSuitePatterns,
     rpgunit?: {
         rucrtrpg?: RUCRTRPG & CommandOverrides,
         rucrtcbl?: RUCRTCBL & CommandOverrides,
@@ -224,7 +230,7 @@ export interface WrapperCmd {
 
 export interface RUCALLTST {
     tstPgm: string,
-    tstPrc?: string,
+    tstPrc?: string[],
     order?: string,
     detail?: string,
     output?: string,

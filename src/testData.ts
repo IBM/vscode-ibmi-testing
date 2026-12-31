@@ -45,6 +45,8 @@ export class TestFileData extends TestData {
                     let memberContent: string;
                     if (this.item.uri!.scheme === 'file') {
                         memberContent = fs.readFileSync(this.item.uri!.fsPath, 'utf8');
+                    } else if (this.item.uri!.scheme === 'streamfile') {
+                        memberContent = (await connection.getContent().downloadStreamfileRaw(this.item.uri!.path)).toString();
                     } else {
                         const parsedPath = connection.parserMemberPath(this.item.uri!.path);
                         memberContent = await ApiUtils.readMember(connection as any, parsedPath.library, parsedPath.file, parsedPath.name);

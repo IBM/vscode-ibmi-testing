@@ -41,7 +41,6 @@ Listed below are all the available options for the `itest` command. For convenie
 | `--ld, --local-directory [path]`               |  Local directory containing tests (preset: ".")                              |
 | `--id, --ifs-directory [path]`                 |  IFS directory containing containing tests or deploy directory (preset: ".") |
 | `--l, --library <library>`                     |  Library containing tests.                                                   |
-| `--sf, --source-files <sourceFiles...>`        |  Source files to search for tests. (default: ["QTESTSRC"])                   |
 | `--ll, --library-list <libraries...>`          |  Libraries to add to the library list.                                       |
 | `--cl, --current-library <library>`            |  The current library to use for the test run.                                |
 | `--cc, --code-coverage [ccLvl]`                | Run with code coverage (choices: "*LINE", "*PROC", preset: "*LINE")          |

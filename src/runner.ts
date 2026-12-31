@@ -155,7 +155,7 @@ export class IBMiTestRunner {
             } else if (testFileItem.uri!.scheme === 'member') {
                 configHandler = new QsysConfigHandler(connection as any, testOutputLogger, testFileItem.uri!.path);
             } else {
-                configHandler = new IfsConfigHandler(connection as any, testOutputLogger, testBucketItem.uri!.path, testFileItem.uri!.fsPath);
+                configHandler = new IfsConfigHandler(connection as any, testOutputLogger, testBucketItem.uri!.path, testFileItem.uri!.path);
             }
             const testingConfig = await configHandler.getConfig();
 
@@ -322,7 +322,7 @@ export class IBMiTestRunner {
                 const productLibrary = connection.upperCaseName(Configuration.getOrFallback<string>(Section.productLibrary));
                 return productLibrary;
             },
-            getBaseExecutionParams: (tstpgm: string, xmlStmf: string, tstPrc?: string): RUCALLTST => {
+            getBaseExecutionParams: (tstpgm: string, xmlStmf: string, tstPrc?: string[]): RUCALLTST => {
                 const testParams: RUCALLTST = {
                     tstPgm: tstpgm,
                     tstPrc: tstPrc,
@@ -395,7 +395,10 @@ export class IBMiTestRunner {
                         if (assertionResult.message) {
                             const message = assertionResult.errorType ? `${assertionResult.errorType}: ${assertionResult.message}` : assertionResult.message;
                             const testMessage = new TestMessage(message);
-                            const range = assertionResult.line ? new Position(assertionResult.line - 1, 0) : testItem.range;
+                            const range = assertionResult.line !== undefined &&
+                                Number.isInteger(assertionResult.line) &&
+                                assertionResult.line >= 0 ?
+                                new Position(assertionResult.line - 1, 0) : testItem.range;
                             testMessage.location = range ? new Location(testItem.uri!, range) : undefined;
 
                             if (assertionResult.expected) {
@@ -449,7 +452,9 @@ export class IBMiTestRunner {
                         if (assertionResult.message) {
                             const message = assertionResult.errorType ? `${assertionResult.errorType}: ${assertionResult.message}` : assertionResult.message;
                             const testMessage = new TestMessage(message);
-                            const range = assertionResult.line ? new Position(assertionResult.line - 1, 0) : testItem.range;
+                            const range = assertionResult.line !== undefined &&
+                                Number.isInteger(assertionResult.line) &&
+                                assertionResult.line >= 0 ? new Position(assertionResult.line - 1, 0) : testItem.range;
                             testMessage.location = range ? new Location(testItem.uri!, range) : undefined;
 
                             if (assertionResult.expected) {

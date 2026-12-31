@@ -1,6 +1,9 @@
+import IBMi from "@halcyontech/vscode-ibmi-types/api/IBMi";
 import { ConfigurationTarget, LogLevel, workspace } from "vscode";
 import { testOutputLogger } from "./extension";
 import { RPGUnitInfo } from "./components/rpgUnit/info";
+import { ApiUtils } from "@ibm/ibmi-testing-api/apiUtils";
+import { TestSuitePatterns } from "@ibm/ibmi-testing-api/types";
 
 export interface TestStubPreferences {
     "Show Test Stub Preview": boolean;
@@ -19,11 +22,14 @@ export interface LibraryListValidation {
     "QDEVTOOLS": boolean;
 }
 
-type ValueType = string | string[] | TestStubPreferences | LibraryListValidation;
+type ValueType = string | string[] | TestStubPreferences | LibraryListValidation | TestSuitePatterns;
 
 export enum Section {
     productLibrary = 'productLibrary',
-    testSourceFiles = 'testSourceFiles',
+    excludedLibraries = 'excludedLibraries',
+    localTestSuites = 'localTestSuites',
+    ifsTestSuites = 'ifsTestSuites',
+    qsysTestSuites = 'qsysTestSuites',
     testStubPreferences = 'testStubPreferences',
     libraryListValidation = 'libraryListValidation',
     runOrder = 'runOrder',
@@ -37,7 +43,19 @@ export enum Section {
 
 export const defaultConfigurations: { [T in Section]: ValueType } = {
     [Section.productLibrary]: RPGUnitInfo.LIBRARY_NAME,
-    [Section.testSourceFiles]: ['QTESTSRC'],
+    [Section.excludedLibraries]: ['&PRODUCT_LIBRARY'],
+    [Section.localTestSuites]: {
+        include: ApiUtils.DEFAULT_LOCAL_TEST_INCLUDES,
+        exclude: ApiUtils.DEFAULT_LOCAL_TEST_EXCLUDES
+    },
+    [Section.ifsTestSuites]: {
+        include: ApiUtils.DEFAULT_IFS_TEST_INCLUDES,
+        exclude: ApiUtils.DEFAULT_IFS_TEST_EXCLUDES
+    },
+    [Section.qsysTestSuites]: {
+        include: ApiUtils.DEFAULT_QSYS_TEST_INCLUDES,
+        exclude: ApiUtils.DEFAULT_QSYS_TEST_EXCLUDES
+    },
     [Section.testStubPreferences]: {
         "Show Test Stub Preview": true,
         "Test Source File": "QTESTSRC",
@@ -70,7 +88,7 @@ export namespace Configuration {
 
         for (const section of Object.values(Section)) {
             let value = Configuration.get<ValueType>(section);
-            if (value === undefined || (Array.isArray(value) && value.length === 0)) {
+            if (value === undefined) {
                 value = defaultConfigurations[section];
                 await Configuration.set(section, value);
             }
@@ -92,6 +110,16 @@ export namespace Configuration {
         }
 
         return value;
+    }
+
+    export function getExcludedLibraries(connection: IBMi): string[] {
+        const productLibrary = getOrFallback<string>(Section.productLibrary);
+        const excludedLibraries = getOrFallback<string[]>(Section.excludedLibraries);
+
+        const resolvedLibraries = excludedLibraries.map(library => library.toUpperCase() === '&PRODUCT_LIBRARY' ? productLibrary : library);
+        const upperCasedLibraries = resolvedLibraries.map(library => connection.upperCaseName(library));
+
+        return upperCasedLibraries;
     }
 
     export async function set(section: Section, value: any): Promise<void> {

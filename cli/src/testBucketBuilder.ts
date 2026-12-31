@@ -1,6 +1,7 @@
 import IBMi from "vscode-ibmi/src/api/IBMi";
 import { ApiUtils } from "@ibm/ibmi-testing-api/apiUtils";
-import { CCLVL, LogLevel, TestBucket } from "@ibm/ibmi-testing-api/types";
+import { CCLVL, TestBucket } from "@ibm/ibmi-testing-api/types";
+import { TestLogger } from "@ibm/ibmi-testing-api/testLogger";
 import { TestOutputLogger } from "./loggers/testOutputLogger";
 import Parser from "vscode-rpgle/language/ile/parser";
 import { IfsConfigHandler, LocalConfigHandler, QsysConfigHandler } from "@ibm/ibmi-testing-api/config";
@@ -62,14 +63,15 @@ export class LocalTestBucketBuilder extends TestBucketBuilder {
             testSuites: []
         });
 
-        // Get all files in the IFS directory
-        await this.testOutputLogger.log(LogLevel.Info, `Searching for tests in directory: ${this.localDirectory}`);
+        // Get all files in the local directory
+        const globalConfig = await LocalConfigHandler.getGlobalConfig(this.localDirectory);
+        await TestLogger.logSearch(this.testOutputLogger, 'local', this.localDirectory, globalConfig?.testSuites);
         const allFiles = await this.recursivelyReadDirectory(this.localDirectory);
 
         // Get test files
-        const testSuffixes = ApiUtils.getTestSuffixes({ rpg: true, cobol: true });
         const testFiles = allFiles.filter((file) => {
-            return testSuffixes.ifs.some(suffix => file.toLocaleUpperCase().endsWith(suffix));
+            const relativePath = path.relative(this.localDirectory, file);
+            return ApiUtils.isLocalTestFile(relativePath, globalConfig?.testSuites);
         });
 
         // Get tests cases
@@ -153,13 +155,14 @@ export class IfsTestBucketBuilder extends TestBucketBuilder {
         });
 
         // Get all files in the IFS directory
-        await this.testOutputLogger.log(LogLevel.Info, `Searching for tests in IFS directory: ${this.ifsDirectory}`);
+        const globalConfig = await IfsConfigHandler.getGlobalConfig(this.connection, this.ifsDirectory);
+        await TestLogger.logSearch(this.testOutputLogger, 'ifs', this.ifsDirectory, globalConfig?.testSuites);
         const allFiles = await this.recursivelyReadDirectory(this.ifsDirectory);
 
         // Get test files
-        const testSuffixes = ApiUtils.getTestSuffixes({ rpg: true, cobol: true });
         const testFiles = allFiles.filter((file) => {
-            return testSuffixes.ifs.some(suffix => file.path.toLocaleUpperCase().endsWith(suffix));
+            const relativePath = path.posix.relative(this.ifsDirectory, file.path);
+            return ApiUtils.isIfsTestFile(relativePath, globalConfig?.testSuites);
         });
 
         // Get tests cases
@@ -221,13 +224,11 @@ export class IfsTestBucketBuilder extends TestBucketBuilder {
 export class QsysTestBucketBuilder extends TestBucketBuilder {
     private connection: IBMi;
     private library: string;
-    private testSourceFiles: string[];
 
-    constructor(testOutputLogger: TestOutputLogger, ccLvl: CCLVL | undefined, connection: IBMi, library: string, testSourceFiles: string[]) {
+    constructor(testOutputLogger: TestOutputLogger, ccLvl: CCLVL | undefined, connection: IBMi, library: string) {
         super(testOutputLogger, ccLvl);
         this.connection = connection;
         this.library = library;
-        this.testSourceFiles = testSourceFiles;
     }
 
     async getTestBuckets(): Promise<TestBucket[]> {
@@ -245,10 +246,9 @@ export class QsysTestBucketBuilder extends TestBucketBuilder {
         });
 
         // Get test members
-        await this.testOutputLogger.log(LogLevel.Info, `Searching for tests in : ${this.library}.LIB`);
-        const testSuffixes = ApiUtils.getTestSuffixes({ rpg: true, cobol: true });
-        const qsysExtensions = testSuffixes.qsys.map((suffix) => suffix.slice(1));
-        const testMembers = await ApiUtils.getMemberList(this.connection, [this.library], this.testSourceFiles, qsysExtensions);
+        const globalConfig = await QsysConfigHandler.getGlobalConfig(this.connection, this.library);
+        await TestLogger.logSearch(this.testOutputLogger, 'qsys', `${this.library}.LIB:`, globalConfig?.testSuites);
+        const testMembers = await ApiUtils.getMemberList(this.connection, [this.library], globalConfig?.testSuites);
 
         // Get tests cases
         const content = this.connection.getContent();

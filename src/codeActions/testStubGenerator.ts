@@ -83,9 +83,37 @@ export namespace TestStubGenerator {
     }
 
     export async function generateTestConfig(uri: Uri, testFileUri: Uri, connection?: IBMi): Promise<{ uri: Uri, content: string } | undefined> {
-        const defaultTestConfig = {
+        const defaultTestConfig = uri.scheme === `member` ? {
             "rpgunit": {
                 "rucrtrpg": {
+                    "tstPgm": "&OPENLIB/&OPENMBR",
+                    "srcFile": "&OPENLIB/&OPENSPF",
+                    "srcMbr": "&OPENMBR",
+                    "tgtCcsid": "*JOB",
+                    "dbgView": "*SOURCE",
+                    "rpgPpOpt": "*LVL2",
+                    "cOption": [
+                        "*EVENTF"
+                    ]
+                },
+                "rucalltst": {
+                    "order": "*API",
+                    "libl": "*CURRENT",
+                    "jobD": "*DFT",
+                    "detail": "*BASIC",
+                    "output": "*ALLWAYS",
+                    "rclRsc": "*NO",
+                    "onFailure": "*ABORT"
+                }
+            },
+            "codecov": {
+                "module": []
+            }
+        } : {
+            "rpgunit": {
+                "rucrtrpg": {
+                    "tstPgm": "&CURLIB/&SHORTNAME",
+                    "srcStmf": "&FULLPATH",
                     "tgtCcsid": "*JOB",
                     "dbgView": "*SOURCE",
                     "rpgPpOpt": "*LVL2",
