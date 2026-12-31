@@ -82,7 +82,7 @@ export namespace ApiUtils {
     }
 
     export function isLocalTestFile(relativePath: string, patterns?: TestSuitePatterns): boolean {
-        const includes = patterns?.include && patterns.include.length > 0 ? patterns.include : DEFAULT_LOCAL_TEST_INCLUDES;
+        const includes = patterns?.include ?? DEFAULT_LOCAL_TEST_INCLUDES;
         const excludes = patterns?.exclude || DEFAULT_LOCAL_TEST_EXCLUDES;
 
         const normalizedPath = relativePath.replace(/\\/g, '/');
@@ -97,7 +97,7 @@ export namespace ApiUtils {
     }
 
     export function isIfsTestFile(relativePath: string, patterns?: TestSuitePatterns): boolean {
-        const includes = patterns?.include && patterns.include.length > 0 ? patterns.include : DEFAULT_IFS_TEST_INCLUDES;
+        const includes = patterns?.include ?? DEFAULT_IFS_TEST_INCLUDES;
         const excludes = patterns?.exclude || DEFAULT_IFS_TEST_EXCLUDES;
 
         const normalizedPath = relativePath.replace(/\\/g, '/');
@@ -120,7 +120,7 @@ export namespace ApiUtils {
     }
 
     export function isQsysTestMember(connection: IBMi, file: string, name: string, extension: string, patterns?: TestSuitePatterns): boolean {
-        const includes = patterns?.include && patterns.include.length > 0 ? patterns.include : DEFAULT_QSYS_TEST_INCLUDES;
+        const includes = patterns?.include ?? DEFAULT_QSYS_TEST_INCLUDES;
         const excludes = patterns?.exclude || DEFAULT_QSYS_TEST_EXCLUDES;
 
         const upperFile = connection.upperCaseName(file);
@@ -277,7 +277,11 @@ export namespace ApiUtils {
             return [];
         }
 
-        const includes = patterns?.include && patterns.include.length > 0 ? patterns.include : DEFAULT_QSYS_TEST_INCLUDES;
+        const includes = patterns?.include ?? DEFAULT_QSYS_TEST_INCLUDES;
+        if (includes.length === 0) {
+            return [];
+        }
+
         const parsedIncludes = includes.map(parseQsysPattern);
 
         const conditions: string[] = [

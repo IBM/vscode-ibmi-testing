@@ -20,7 +20,7 @@ export class TestLogger {
         const defaultExcludes = type === 'local' ?
             ApiUtils.DEFAULT_LOCAL_TEST_EXCLUDES :
             (type === 'ifs' ? ApiUtils.DEFAULT_IFS_TEST_EXCLUDES : ApiUtils.DEFAULT_QSYS_TEST_EXCLUDES);
-        const includes = patterns?.include && patterns.include.length > 0 ? patterns.include : defaultIncludes;
+        const includes = patterns?.include ?? defaultIncludes;
         const excludes = patterns?.exclude || defaultExcludes;
 
         const locationType = type === 'local' ?

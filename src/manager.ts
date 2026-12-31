@@ -132,7 +132,7 @@ export class IBMiTestManager {
             for (const workspaceFolder of workspaceFolders) {
                 const patterns = await this.getWorkspacePatterns(workspaceFolder);
                 await TestLogger.logSearch(testOutputLogger, 'local', workspaceFolder.name, patterns);
-                const includes = patterns.include && patterns.include.length > 0 ? patterns.include : ApiUtils.DEFAULT_LOCAL_TEST_INCLUDES;
+                const includes = patterns.include ?? ApiUtils.DEFAULT_LOCAL_TEST_INCLUDES;
                 for (const includePattern of includes) {
                     const caseInsensitivePattern = ApiUtils.toCaseInsensitiveGlob(includePattern);
                     const relativePattern = new RelativePattern(workspaceFolder, caseInsensitivePattern);
@@ -209,7 +209,7 @@ export class IBMiTestManager {
 
         for (const workspaceFolder of workspaceFolders) {
             const patterns = await this.getWorkspacePatterns(workspaceFolder);
-            const includes = patterns.include && patterns.include.length > 0 ? patterns.include : ApiUtils.DEFAULT_LOCAL_TEST_INCLUDES;
+            const includes = patterns.include ?? ApiUtils.DEFAULT_LOCAL_TEST_INCLUDES;
             for (const includePattern of includes) {
                 const caseInsensitivePattern = ApiUtils.toCaseInsensitiveGlob(includePattern);
                 const relativePattern = new RelativePattern(workspaceFolder, caseInsensitivePattern);
